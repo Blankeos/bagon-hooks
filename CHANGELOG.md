@@ -1,5 +1,21 @@
 # bagon-hooks
 
+## 0.0.11
+
+### Patch Changes
+
+- [#13](https://github.com/Blankeos/bagon-hooks/pull/13) [`d6e9382`](https://github.com/Blankeos/bagon-hooks/commit/d6e9382473e6067de107884b6d719199677524cf) Thanks [@Blankeos](https://github.com/Blankeos)! - Sync with Mantine 9.8.1: `useHotkeys` normalizes physical key codes case-insensitively (only strips the leading `Key`), and `useScroller` updates its controls when the scroll content resizes.
+
+- [#14](https://github.com/Blankeos/bagon-hooks/pull/14) [`f4b9788`](https://github.com/Blankeos/bagon-hooks/commit/f4b9788f92ab5aae52f88bd5e22ee1b71ec0619e) Thanks [@Blankeos](https://github.com/Blankeos)! - Sync with Mantine 9.8.2 and 9.8.3 hook fixes.
+
+  - `useSplitter`: `getHandleProps({ index, disabled })` disables a single handle (`aria-disabled`, `tabIndex={-1}`, `data-index`, `data-disabled`); disabling or removing the handle being dragged ends the drag. Double-click reset now works in Solid (`onDblClick`; the previous `onDoubleClick` prop never fired).
+  - `useFocusWithin`: `focused` starts `true` when the target already contains focus, and resets when the target is removed or the ref is cleared.
+  - `useDocumentVisibility`: reports the real visibility state on mount (it stayed `'visible'` in hidden tabs).
+  - `useScrollDirection`: starts from the scroll position at mount, ignores horizontal-only scrolls and keeps tracking the position while resizing.
+  - `useClipboard`: ignores results of stale writes after `reset()` or a newer `copy()`.
+  - `useClickOutside`: ignores events while `document.body` is absent.
+  - `normalizeRadialValue` (`useRadialMove`): rounds to the nearest step instead of up.
+
 ## 0.0.10
 
 ### Patch Changes
