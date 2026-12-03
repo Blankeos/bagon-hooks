@@ -2,6 +2,10 @@ import { Accessor, createSignal, onCleanup, onMount } from 'solid-js';
 
 export type ScrollDirection = 'up' | 'down' | 'unknown';
 
+function getScrollTop() {
+  return window.scrollY || document.documentElement.scrollTop;
+}
+
 /**
  * Returns the current window scroll direction (`up` | `down` | `unknown`).
  */
@@ -12,14 +16,19 @@ export function useScrollDirection(): Accessor<ScrollDirection> {
   let resizeTimer: number | undefined;
 
   onMount(() => {
+    lastScrollTop = getScrollTop();
+
     const handleScroll = () => {
-      if (isResizing) {
+      const currentScrollTop = getScrollTop();
+      const previousScrollTop = lastScrollTop;
+      lastScrollTop = currentScrollTop;
+
+      // Keep tracking the position while resizing; ignore horizontal-only scrolls
+      if (isResizing || currentScrollTop === previousScrollTop) {
         return;
       }
 
-      const currentScrollTop = window.scrollY || document.documentElement.scrollTop;
-      setScrollDirection(currentScrollTop < lastScrollTop ? 'up' : 'down');
-      lastScrollTop = currentScrollTop;
+      setScrollDirection(currentScrollTop < previousScrollTop ? 'up' : 'down');
     };
 
     const handleResize = () => {

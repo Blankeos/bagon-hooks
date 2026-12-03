@@ -1,5 +1,5 @@
 // @ts-nocheck — faithful upstream port; noUncheckedIndexedAccess noise across panel/size math
-import { Accessor, JSX, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
+import { Accessor, JSX, createEffect, createMemo, createSignal, getOwner, onCleanup } from 'solid-js';
 import { useUncontrolled } from '../use-uncontrolled/use-uncontrolled';
 
 type RefCallback<T> = (element: T | null) => void;
@@ -102,19 +102,23 @@ export interface UseSplitterReturnValue<T extends HTMLElement = any> {
   collapsed: Accessor<boolean[]>;
   /** Index of handle being dragged, or -1 */
   activeHandle: Accessor<number>;
-  /** Get props to spread on each resize handle */
-  getHandleProps: (input: { index: number }) => {
+  /** Get props to spread on each resize handle, optionally disabling its pointer and keyboard interactions */
+  getHandleProps: (input: { index: number; disabled?: boolean }) => {
     ref: RefCallback<HTMLElement>;
     role: 'separator';
     'aria-orientation': 'horizontal' | 'vertical';
     'aria-valuenow': number;
     'aria-valuemin': number;
     'aria-valuemax': number;
+    'aria-disabled': boolean | undefined;
     tabIndex: number;
     onKeyDown: KeyboardEventHandler;
-    onDoubleClick: MouseEventHandler;
+    /** Solid event name (React: `onDoubleClick`) */
+    onDblClick: MouseEventHandler;
     'data-active': boolean | undefined;
     'data-orientation': 'horizontal' | 'vertical';
+    'data-index': number;
+    'data-disabled': boolean | undefined;
   };
   /** Programmatically set sizes, each value keeps its declared unit */
   setSizes: (sizes: SplitterPaneSize[]) => void;
@@ -872,6 +876,31 @@ export function useSplitter<T extends HTMLElement = any>(
 
   const handleRefCallbacks = { current: new Map<number, (node: HTMLElement | null) => void>() };
   const handleElementControllers = { current: new Map<number, AbortController>() };
+  // Latest `disabled` per handle. Solid applies a spread `ref` once per node, so the pointer
+  // listeners read this map instead of closing over the value (Mantine re-keys the ref instead)
+  const handleDisabled = new Map<number, boolean>();
+
+  const stopDragging = () => {
+    const s = internalStateRef.current;
+    if (!s.isDragging) {
+      return;
+    }
+
+    cancelAnimationFrame(frameRef.current);
+    s.isDragging = false;
+    const finishedHandle = s.handleIndex;
+    s.handleIndex = -1;
+
+    setActiveHandle(-1);
+    document.body.style.userSelect = '';
+    document.body.style.webkitUserSelect = '';
+    document.body.style.cursor = '';
+
+    documentControllerRef.current?.abort();
+    documentControllerRef.current = null;
+
+    optionsRef.current.onResizeEnd?.(finishedHandle, [...currentSizesRef.current]);
+  };
 
   const getHandleRefCallback = (
     (handleIndex: number): RefCallback<HTMLElement> => {
@@ -887,14 +916,33 @@ export function useSplitter<T extends HTMLElement = any>(
         }
 
         if (!node) {
+          if (internalStateRef.current.handleIndex === handleIndex) {
+            stopDragging();
+          }
           return;
         }
 
         const elementController = new AbortController();
         handleElementControllers.current.set(handleIndex, elementController);
 
+        // Solid never calls refs with `null`. When the owner that bound this node is disposed,
+        // end a drag of this handle if the node was actually removed (a reactive spread re-binds
+        // the same, still-connected node on every update, which must not end the drag).
+        if (getOwner()) {
+          onCleanup(() => {
+            queueMicrotask(() => {
+              if (!node.isConnected && internalStateRef.current.handleIndex === handleIndex) {
+                stopDragging();
+              }
+            });
+          });
+        }
+
+        const isDisabled = () =>
+          handleDisabled.get(handleIndex) === true || optionsRef.current.enabled === false;
+
         const onPointerDown = (event: PointerEvent) => {
-          if (optionsRef.current.enabled === false) {
+          if (isDisabled()) {
             return;
           }
           if (event.button !== 0) {
@@ -948,7 +996,7 @@ export function useSplitter<T extends HTMLElement = any>(
 
         const flushResize = (pointerEvent: PointerEvent) => {
           const s = internalStateRef.current;
-          if (!s.containerSize) {
+          if (!s.containerSize || isDisabled()) {
             return;
           }
           const opts = optionsRef.current;
@@ -1011,19 +1059,7 @@ export function useSplitter<T extends HTMLElement = any>(
           cancelAnimationFrame(frameRef.current);
           flushResize(event);
 
-          s.isDragging = false;
-          const finishedHandle = s.handleIndex;
-          s.handleIndex = -1;
-
-          setActiveHandle(-1);
-          document.body.style.userSelect = '';
-          document.body.style.webkitUserSelect = '';
-          document.body.style.cursor = '';
-
-          documentControllerRef.current?.abort();
-          documentControllerRef.current = null;
-
-          optionsRef.current.onResizeEnd?.(finishedHandle, [...currentSizesRef.current]);
+          stopDragging();
         };
 
         node.addEventListener('pointerdown', onPointerDown, {
@@ -1036,8 +1072,14 @@ export function useSplitter<T extends HTMLElement = any>(
     });
 
   const getHandleProps = (
-    (input: { index: number }) => {
+    (input: { index: number; disabled?: boolean }) => {
       const { index } = input;
+      const disabled = !enabled || !!input.disabled;
+      handleDisabled.set(index, disabled);
+      // Disabling the handle that is being dragged ends the drag
+      if (disabled && internalStateRef.current.handleIndex === index) {
+        stopDragging();
+      }
       const orient = orientation;
       const rootFontSize = rootFontSizeRef.current;
       const working = resolveWorkingSizes(currentSizes(), pixelMode, containerSize(), rootFontSize);
@@ -1054,9 +1096,10 @@ export function useSplitter<T extends HTMLElement = any>(
         'aria-valuenow': Math.round(beforeSize),
         'aria-valuemin': Math.round(getMin(beforePanel)),
         'aria-valuemax': Math.round(getMax(beforePanel)),
-        tabIndex: 0,
+        'aria-disabled': disabled || undefined,
+        tabIndex: disabled ? -1 : 0,
         onKeyDown: (event: KeyboardEvent) => {
-          if (!enabled) {
+          if (disabled) {
             return;
           }
 
@@ -1164,14 +1207,16 @@ export function useSplitter<T extends HTMLElement = any>(
             );
           }
         },
-        onDoubleClick: () => {
-          if (!enabled || !resetOnDoubleClick) {
+        onDblClick: () => {
+          if (disabled || !resetOnDoubleClick) {
             return;
           }
           reset(index);
         },
         'data-active': activeHandle() === index || undefined,
         'data-orientation': orient,
+        'data-index': index,
+        'data-disabled': disabled || undefined,
       };
     });
 

@@ -7,6 +7,9 @@ export function useDocumentVisibility(params?: {
     createSignal<DocumentVisibilityState>('visible');
 
   onMount(() => {
+    // Sync the real state on mount (the server/hydration value is always 'visible')
+    setDocumentVisibility(document.visibilityState);
+
     const listener = () => {
       setDocumentVisibility(document.visibilityState);
       if (params) params.callback?.(document.visibilityState);

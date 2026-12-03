@@ -3,10 +3,25 @@
 // import { Hello, createHello } from '../src'
 
 import { describe, it, expect } from 'vitest'
+import { createRoot } from 'solid-js'
+import { useClipboard, useFocusWithin, useScrollDirection, useSplitter } from '../src'
 
 describe('server.test.tsx', () => {
   it('Placeholder test in server', () => {
     expect(true).toBe(true)
+  })
+
+  it('creates and disposes DOM hooks without touching window', () => {
+    expect(typeof window).toBe('undefined')
+    expect(() =>
+      createRoot(dispose => {
+        useClipboard()
+        useFocusWithin()
+        useScrollDirection()
+        useSplitter({ panels: [{ defaultSize: 50 }, { defaultSize: 50 }] })
+        dispose()
+      }),
+    ).not.toThrow()
   })
 })
 

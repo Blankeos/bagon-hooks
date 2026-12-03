@@ -29,6 +29,11 @@ export function useClickOutside<T extends HTMLElement = any>(
     }
 
     const listener = (event: any) => {
+      // The body can be briefly absent (e.g. while it is being replaced); ignore events until it returns
+      if (!document.body) {
+        return;
+      }
+
       const { target } = event ?? {};
       if (Array.isArray(nodes)) {
         const shouldIgnore =
