@@ -220,6 +220,8 @@ Early-return / branching in components (body runs once): use `<Show>` / `<Switch
 - `<Show when={props.children}>` / `typeof prop === 'function'` for optional slots — resolve with `children()` first (hydration bugs).
 - Measuring layout (`scrollHeight`/`getBoundingClientRect`) immediately after setting `style.display` / other styles — Solid batches DOM writes; force a reflow (`el.style.display = 'block'; void el.offsetHeight`) or double `rAF` before measuring. Do not reach for React `flushSync`.
 - Tracking a browser object that **mutates in place** (e.g. `document.getSelection()`) with `createSignal` — Solid’s default `equals` sees the same reference and won’t notify. Use `{ equals: false }`, bump a version signal, or store an immutable snapshot.
+- Copying React event prop names that Solid spells differently — `onDoubleClick` binds a nonexistent `doubleclick` event (Solid lowercases the part after `on`); use `onDblClick`. Check returned prop-getter objects too, not just JSX.
+- Relying on React's `ref(null)` on unmount, or re-keying a ref callback to rebind a closure. Solid never calls refs with `null` and applies a spread's `ref` once per node — but re-invokes it (same node) each time the spread re-evaluates, running any ref-scoped `onCleanup`. Read changing values (e.g. `disabled`) from a map/accessor at event time, and treat ref cleanup as removal only if a deferred `!node.isConnected` check agrees.
 
 ## Backlog (capture as we learn)
 
