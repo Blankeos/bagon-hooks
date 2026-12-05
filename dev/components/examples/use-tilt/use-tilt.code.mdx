@@ -1,0 +1,29 @@
+```tsx
+import { useTilt } from 'bagon-hooks';
+
+export function UseTiltExample() {
+  const { ref, roll, tilt, source } = useTilt<HTMLDivElement>();
+
+
+  return (
+      <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center">
+        <div ref={ref} style={{ perspective: '800px' }}>
+          <div
+            class="flex h-32 w-48 flex-col items-center justify-center gap-1 rounded-md border bg-primary text-sm text-white"
+            style={{
+              transform: `rotateX(${roll() * 20}deg) rotateY(${tilt() * 20}deg)`,
+              transition: 'transform 100ms ease-out',
+            }}
+          >
+            <span>Move your cursor</span>
+            <span class="text-xs">
+              roll {roll().toFixed(2)} · tilt {tilt().toFixed(2)}
+            </span>
+          </div>
+        </div>
+        <p class="text-xs text-neutral-500">source: {source()}</p>
+      </div>
+  );
+}
+
+```

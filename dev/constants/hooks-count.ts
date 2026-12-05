@@ -1,1 +1,1 @@
-export const HOOKS_COUNT = 84;
+export const HOOKS_COUNT = 86;
