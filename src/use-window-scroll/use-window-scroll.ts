@@ -8,12 +8,6 @@ export interface UseWindowScrollPosition {
 export type UseWindowScrollTo = (position: Partial<UseWindowScrollPosition>) => void;
 export type UseWindowScrollReturnValue = [Accessor<UseWindowScrollPosition>, UseWindowScrollTo];
 
-function getScrollPosition(): UseWindowScrollPosition {
-  return typeof window !== 'undefined'
-    ? { x: window.scrollX, y: window.scrollY }
-    : { x: 0, y: 0 };
-}
-
 function scrollTo({ x, y }: Partial<UseWindowScrollPosition>) {
   if (typeof window === 'undefined') return;
 
@@ -35,9 +29,10 @@ function scrollTo({ x, y }: Partial<UseWindowScrollPosition>) {
  * Listens to `scroll` and `resize` on `window`.
  */
 export function useWindowScroll(): UseWindowScrollReturnValue {
-  const [position, setPosition] = createSignal<UseWindowScrollPosition>(getScrollPosition());
+  // Start with the server's value so hydration matches; the real one comes after mount
+  const [position, setPosition] = createSignal<UseWindowScrollPosition>({ x: 0, y: 0 });
 
-  const update = () => setPosition(getScrollPosition());
+  const update = () => setPosition({ x: window.scrollX, y: window.scrollY });
 
   onSettled(() => {
     update();

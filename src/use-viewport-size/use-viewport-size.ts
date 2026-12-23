@@ -10,12 +10,9 @@ export interface UseViewportSizeReturnValue {
  * Listens to `resize` and `orientationchange` on `window`.
  */
 export function useViewportSize(): UseViewportSizeReturnValue {
-  const [width, setWidth] = createSignal(
-    typeof window !== 'undefined' ? window.innerWidth : 0,
-  );
-  const [height, setHeight] = createSignal(
-    typeof window !== 'undefined' ? window.innerHeight : 0,
-  );
+  // Start with the server's value so hydration matches; the real one comes after mount
+  const [width, setWidth] = createSignal(0);
+  const [height, setHeight] = createSignal(0);
 
   const update = () => {
     setWidth(window.innerWidth);

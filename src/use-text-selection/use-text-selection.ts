@@ -8,9 +8,8 @@ import { Accessor, createMemo, createSignal, onSettled } from 'solid-js';
  * signal is used to force Solid to notify subscribers when the selection changes.
  */
 export function useTextSelection(): Accessor<Selection | null> {
-  const [selection, setSelection] = createSignal<Selection | null>(
-    typeof window !== 'undefined' ? window.getSelection() : null,
-  );
+  // Start with the server's value so hydration matches; the real one comes after mount
+  const [selection, setSelection] = createSignal<Selection | null>(null);
   const [version, setVersion] = createSignal(0);
 
   const handleSelectionChange = () => {
