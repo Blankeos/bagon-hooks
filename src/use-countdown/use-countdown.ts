@@ -266,6 +266,7 @@ export function useCountdown(options: UseCountdownOptions = {}): UseCountdownRet
     }
 
     let timeoutId = -1;
+    let disposed = false;
 
     const getGridInput = (): TickGridInput => ({
       now: Date.now(),
@@ -291,8 +292,8 @@ export function useCountdown(options: UseCountdownOptions = {}): UseCountdownRet
       updateCount(nextRemaining);
       options.onTick?.(nextRemaining);
 
-      // `onTick` may have stopped the countdown
-      if (!isRunning) {
+      // `onTick` may have stopped the countdown or disposed its owner
+      if (disposed || !isRunning) {
         return;
       }
 
@@ -306,6 +307,7 @@ export function useCountdown(options: UseCountdownOptions = {}): UseCountdownRet
     timeoutId = window.setTimeout(tick, getNextTickDelay(getGridInput()));
 
     return () => {
+      disposed = true;
       window.clearTimeout(timeoutId);
     };
   });

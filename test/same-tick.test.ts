@@ -1,8 +1,9 @@
 import { createRoot, flush, snapshot } from 'solid-js';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   useCounter,
+  useCountdown,
   useDisclosure,
   useLocalStorageStore,
   useMap,
@@ -111,5 +112,20 @@ describe('useLocalStorageStore setter', () => {
     expect(snapshot(user)).toEqual({ name: 'Cy', tags: [] });
     expect(stored()).toEqual({ name: 'Cy', tags: [] });
     dispose();
+  });
+});
+
+describe('useCountdown', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it('stops for good when onTick disposes its owner', () => {
+    const onTick = vi.fn(() => root.dispose());
+    const root = mount(() => useCountdown({ countStart: 5000, onTick }));
+    root.value.start();
+    flush();
+    vi.advanceTimersByTime(1000);
+    expect(onTick).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
