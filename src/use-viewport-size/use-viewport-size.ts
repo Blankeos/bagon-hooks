@@ -1,4 +1,4 @@
-import { Accessor, createSignal, onCleanup, onMount } from 'solid-js';
+import { Accessor, createSignal, onSettled } from 'solid-js';
 
 export interface UseViewportSizeReturnValue {
   width: Accessor<number>;
@@ -22,15 +22,15 @@ export function useViewportSize(): UseViewportSizeReturnValue {
     setHeight(window.innerHeight);
   };
 
-  onMount(() => {
+  onSettled(() => {
     update();
     window.addEventListener('resize', update);
     window.addEventListener('orientationchange', update);
 
-    onCleanup(() => {
+    return () => {
       window.removeEventListener('resize', update);
       window.removeEventListener('orientationchange', update);
-    });
+    };
   });
 
   return { width, height };

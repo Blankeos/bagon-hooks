@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, onMount } from 'solid-js';
+import { createSignal, onSettled } from 'solid-js';
 
 interface NetworkStatus {
   downlink?: number;
@@ -45,32 +45,32 @@ export function useNetwork() {
   }
 
   // (Replaced useWindowEvent with this)
-  onMount(() => {
+  onSettled(() => {
     const onlineListener = () => setStatus({ online: true, ...getConnection() });
     const offlineListener = () => setStatus({ online: false, ...getConnection() });
     window.addEventListener('online', onlineListener);
     window.addEventListener('offline', offlineListener);
 
-    onCleanup(() => {
+    return () => {
       window.removeEventListener('online', onlineListener);
       window.removeEventListener('offline', offlineListener);
-    });
+    };
   });
 
-  createEffect(() => {
+  onSettled(() => {
     const _navigator = navigator as any;
 
     if (_navigator.connection) {
       setStatus({ online: _navigator.onLine, ...getConnection() });
-      _navigator.connection.addEventListener('change', handleConnectionChange);
-
-      onCleanup(() => _navigator.connection.removeEventListener('change', handleConnectionChange));
     }
 
     if (typeof _navigator.onLine === 'boolean') {
       // Required for Firefox and other browsers that don't support navigator.connection
       setStatus(current => ({ ...current, online: _navigator.onLine }));
     }
+
+    _navigator.connection?.addEventListener('change', handleConnectionChange);
+    return () => _navigator.connection?.removeEventListener('change', handleConnectionChange);
   });
 
   return status;

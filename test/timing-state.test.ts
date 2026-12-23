@@ -1,4 +1,4 @@
-import { createRoot, createSignal } from 'solid-js';
+import { createRoot, createSignal, flush } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   useClipboard,
@@ -20,6 +20,8 @@ function run<T>(fn: () => T): { result: T; dispose: () => void } {
     dispose = d;
     return fn();
   });
+  // Runs the effects, like a mount does
+  flush();
   return { result, dispose };
 }
 
@@ -56,6 +58,7 @@ describe('useHash', () => {
   it('sets the hash signal from window.location.hash', () => {
     const { result, dispose } = run(() => useHash({ getInitialValueInEffect: false }));
     result[1]('foo bar');
+    flush();
     // browsers percent-encode the space; the signal must mirror location.hash
     expect(result[0]()).toBe(window.location.hash);
     expect(result[0]()).toBe('#foo%20bar');
@@ -74,9 +77,11 @@ describe('useClipboard', () => {
     const { result, dispose } = run(() => useClipboard());
     result.copy('x');
     await new Promise(r => setTimeout(r, 0));
+    flush();
     expect(result.copied()).toBe(true);
     result.copy('y');
     await new Promise(r => setTimeout(r, 0));
+    flush();
     expect(result.copied()).toBe(false);
     expect(result.error()?.message).toBe('denied');
     dispose();
@@ -106,9 +111,11 @@ describe('useDebouncedSignal', () => {
     const { result, dispose } = run(() => useDebouncedSignal(0, 100, { leading: true }));
     const [value, setValue] = result;
     setValue(1);
+    flush();
     expect(value()).toBe(1); // leading
     vi.advanceTimersByTime(100);
     setValue(2);
+    flush();
     expect(value()).toBe(2); // leading again, not delayed
     dispose();
   });
@@ -124,6 +131,7 @@ describe('useMediaQuery', () => {
       const { result, dispose } = run(() =>
         useMediaQuery(() => '(min-width: 1px)', undefined, { getInitialValueInEffect: false }),
       );
+      flush();
       expect(result()).toBe(false);
       dispose();
     }).not.toThrow();
@@ -153,6 +161,7 @@ describe('useFetch', () => {
     await second;
     resolvers[0]!(mk('stale'));
     await first;
+    flush();
     expect(result.data()).toBe('fresh');
     expect(result.loading()).toBe(false);
     dispose();
@@ -167,8 +176,10 @@ describe('useLocalStorage key reset', () => {
     const { result, dispose } = run(() =>
       useLocalStorage<string>({ key, defaultValue: 'def', getInitialValueInEffect: false }),
     );
+    flush();
     expect(result[0]()).toBe('stored-a');
     setKey('b');
+    flush();
     expect(result[0]()).toBe('def');
     dispose();
   });
@@ -179,8 +190,10 @@ describe('useLocalStorage key reset', () => {
     const { result, dispose } = run(() =>
       useLocalStorage<string>({ key, getInitialValueInEffect: false }),
     );
+    flush();
     expect(result[0]()).toBe('stored-a');
     setKey('b');
+    flush();
     expect(result[0]()).toBeUndefined();
     dispose();
   });
@@ -195,8 +208,10 @@ describe('useLocalStorage key reset', () => {
         getInitialValueInEffect: false,
       }),
     );
+    flush();
     expect(result[0].n).toBe(1);
     setKey('b');
+    flush();
     expect(result[0].n).toBe(0);
     dispose();
   });

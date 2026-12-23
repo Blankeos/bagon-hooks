@@ -1,14 +1,15 @@
-import { createEffect, createSignal, onCleanup, type Accessor } from 'solid-js';
+import { onSettled, type Accessor } from 'solid-js';
+import { createValueSignal } from '../utils/create-value-signal';
 
 function useNavigatorValue<T>(read: () => T, initial: T): Accessor<T> {
-  const [value, setValue] = createSignal<T>(initial);
+  const [value, setValue] = createValueSignal(initial);
 
-  createEffect(() => {
+  onSettled(() => {
     const update = () => setValue(() => read());
 
     update();
     window.addEventListener('languagechange', update);
-    onCleanup(() => window.removeEventListener('languagechange', update));
+    return () => window.removeEventListener('languagechange', update);
   });
 
   return value;

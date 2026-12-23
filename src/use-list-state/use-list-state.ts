@@ -31,25 +31,24 @@ export type UseListState<T> = [Accessor<T[]>, UseListStateHandlers<T>];
 export function useListState<T>(initialValue: T[] = []): UseListState<T> {
   const [state, setState] = createSignal(initialValue);
 
-  const append = (...items: T[]) => setState((current) => [...current, ...items]);
-  const prepend = (...items: T[]) => setState((current) => [...items, ...current]);
+  const append = (...items: T[]) => setState(current => [...current, ...items]);
+  const prepend = (...items: T[]) => setState(current => [...items, ...current]);
 
   const insert = (index: number, ...items: T[]) =>
-    setState((current) => [...current.slice(0, index), ...items, ...current.slice(index)]);
+    setState(current => [...current.slice(0, index), ...items, ...current.slice(index)]);
 
   const apply = (fn: (item: T, index?: number) => T) =>
-    setState((current) => current.map((item, index) => fn(item, index)));
+    setState(current => current.map((item, index) => fn(item, index)));
 
   const remove = (...indices: number[]) =>
-    setState((current) => current.filter((_, index) => !indices.includes(index)));
+    setState(current => current.filter((_, index) => !indices.includes(index)));
 
-  const pop = () =>
-    remove(state().length - 1);
+  const pop = () => setState(current => current.slice(0, -1));
 
   const shift = () => remove(0);
 
   const reorder = ({ from, to }: { from: number; to: number }) =>
-    setState((current) => {
+    setState(current => {
       const cloned = [...current];
       const item = current[from];
 
@@ -64,7 +63,7 @@ export function useListState<T>(initialValue: T[] = []): UseListState<T> {
     });
 
   const swap = ({ from, to }: { from: number; to: number }) =>
-    setState((current) => {
+    setState(current => {
       const cloned = [...current];
       const fromItem = cloned[from];
       const toItem = cloned[to];
@@ -80,14 +79,14 @@ export function useListState<T>(initialValue: T[] = []): UseListState<T> {
     });
 
   const setItem = (index: number, item: T) =>
-    setState((current) => {
+    setState(current => {
       const cloned = [...current];
       cloned[index] = item;
       return cloned;
     });
 
   const setItemProp = <K extends keyof T, U extends T[K]>(index: number, prop: K, value: U) =>
-    setState((current) => {
+    setState(current => {
       const cloned = [...current];
       const currentItem = cloned[index];
 
@@ -103,12 +102,12 @@ export function useListState<T>(initialValue: T[] = []): UseListState<T> {
     condition: (item: T, index: number) => boolean,
     fn: (item: T, index?: number) => T,
   ) =>
-    setState((current) =>
+    setState(current =>
       current.map((item, index) => (condition(item, index) ? fn(item, index) : item)),
     );
 
   const filter = (fn: (item: T, i: number) => boolean) => {
-    setState((current) => current.filter(fn));
+    setState(current => current.filter(fn));
   };
 
   return [

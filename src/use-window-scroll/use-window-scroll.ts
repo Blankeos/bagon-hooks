@@ -1,4 +1,4 @@
-import { Accessor, createSignal, onCleanup, onMount } from 'solid-js';
+import { Accessor, createSignal, onSettled } from 'solid-js';
 
 export interface UseWindowScrollPosition {
   x: number;
@@ -39,15 +39,15 @@ export function useWindowScroll(): UseWindowScrollReturnValue {
 
   const update = () => setPosition(getScrollPosition());
 
-  onMount(() => {
+  onSettled(() => {
     update();
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update, { passive: true });
 
-    onCleanup(() => {
+    return () => {
       window.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
-    });
+    };
   });
 
   return [position, scrollTo];

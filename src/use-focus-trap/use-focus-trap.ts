@@ -1,4 +1,4 @@
-import { Accessor, createEffect, createSignal, onCleanup } from 'solid-js';
+import { Accessor, createEffect, createSignal } from 'solid-js';
 import { scopeTab } from './scope-tab';
 import { FOCUS_SELECTOR, focusable, tabbable } from './tabbable';
 
@@ -76,18 +76,15 @@ function focusNode(node: HTMLElement) {
 export function useFocusTrap(
   active: MaybeAccessor<boolean> = true,
 ): (node: HTMLElement | null | undefined) => void {
-  const [node, setNode] = createSignal<HTMLElement | null>(null);
+  const [node, setNode] = createSignal<HTMLElement | null>(null, { ownedWrite: true });
 
-  createEffect(() => {
-    const isActive = access(active);
-    const el = node();
+  const getTarget = () => (access(active) ? node() : null);
 
-    if (!isActive || !el || typeof document === 'undefined') {
+  createEffect(getTarget, focusTarget => {
+    if (!focusTarget) {
       return;
     }
 
-    // Capture current node for the timeout so we don't read signals outside a tracked scope
-    const focusTarget = el;
     const focusTimeout = window.setTimeout(() => {
       if (focusTarget.isConnected) {
         focusNode(focusTarget);
@@ -114,23 +111,16 @@ export function useFocusTrap(
     activeTraps.add(trap);
     document.addEventListener('keydown', handleKeyDown);
 
-    onCleanup(() => {
+    return () => {
       clearTimeout(focusTimeout);
       activeTraps.delete(trap);
       document.removeEventListener('keydown', handleKeyDown);
-    });
+    };
   });
 
-  // Solid calls this during the element's reactive setup, so onCleanup clears the
-  // node when that element is disposed (e.g. <Show> removes the trap container).
-  return (el: HTMLElement | null | undefined) => {
-    if (!el) {
-      setNode(null);
-      return;
-    }
-    setNode(el);
-    onCleanup(() => {
-      setNode((current) => (current === el ? null : current));
-    });
+  // Solid doesn't call refs again when the element goes away, but a trap whose
+  // node left the page never handles a key (see `isConnected` above).
+  return el => {
+    setNode(el ?? null);
   };
 }

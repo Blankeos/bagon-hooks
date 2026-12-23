@@ -1,4 +1,4 @@
-import { Accessor, createEffect, on, onCleanup } from 'solid-js';
+import { Accessor, createEffect } from 'solid-js';
 
 type MaybeAccessor<T> = T | Accessor<T>;
 
@@ -47,46 +47,44 @@ export function useFocusReturn({
 
   // `{ defer: true }` skips the initial run — same semantics as Mantine useDidUpdate / useUpdateEffect
   createEffect(
-    on(
-      [() => access(opened), () => access(shouldReturnFocus)],
-      () => {
-        if (typeof document === 'undefined') {
-          return;
+    () => ({ isOpened: access(opened), shouldReturn: access(shouldReturnFocus) }),
+    ({ isOpened, shouldReturn }) => {
+      if (typeof document === 'undefined') {
+        return;
+      }
+
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+
+      const clearFocusTimeout = (event: KeyboardEvent) => {
+        if (event.key === 'Tab' && timeout != null) {
+          clearTimeout(timeout);
         }
+      };
 
-        let timeout: ReturnType<typeof setTimeout> | undefined;
+      document.addEventListener('keydown', clearFocusTimeout);
 
-        const clearFocusTimeout = (event: KeyboardEvent) => {
-          if (event.key === 'Tab' && timeout != null) {
-            clearTimeout(timeout);
+      if (isOpened) {
+        lastActiveElement = document.activeElement as HTMLElement;
+      } else if (shouldReturn) {
+        const activeElementAtClose = document.activeElement;
+        timeout = setTimeout(() => {
+          const currentActiveElement = document.activeElement;
+          if (
+            currentActiveElement === null ||
+            currentActiveElement === document.body ||
+            currentActiveElement === activeElementAtClose
+          ) {
+            returnFocus();
           }
-        };
+        }, 10);
+      }
 
-        document.addEventListener('keydown', clearFocusTimeout);
-
-        if (access(opened)) {
-          lastActiveElement = document.activeElement as HTMLElement;
-        } else if (access(shouldReturnFocus)) {
-          const activeElementAtClose = document.activeElement;
-          timeout = setTimeout(() => {
-            const currentActiveElement = document.activeElement;
-            if (
-              currentActiveElement === null ||
-              currentActiveElement === document.body ||
-              currentActiveElement === activeElementAtClose
-            ) {
-              returnFocus();
-            }
-          }, 10);
-        }
-
-        onCleanup(() => {
-          if (timeout != null) clearTimeout(timeout);
-          document.removeEventListener('keydown', clearFocusTimeout);
-        });
-      },
-      { defer: true },
-    ),
+      return () => {
+        if (timeout != null) clearTimeout(timeout);
+        document.removeEventListener('keydown', clearFocusTimeout);
+      };
+    },
+    { defer: true },
   );
 
   return returnFocus;

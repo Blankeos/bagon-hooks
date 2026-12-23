@@ -1,4 +1,4 @@
-import { Accessor, createSignal, onCleanup, onMount } from 'solid-js';
+import { Accessor, createSignal, onSettled } from 'solid-js';
 
 export interface UseFileDialogOptions {
   /** Determines whether multiple files are allowed, `true` by default */
@@ -79,8 +79,7 @@ function createInput(options: UseFileDialogOptions) {
   }
 
   if (options.directory) {
-    (input as HTMLInputElement & { webkitdirectory?: boolean }).webkitdirectory =
-      options.directory;
+    (input as HTMLInputElement & { webkitdirectory?: boolean }).webkitdirectory = options.directory;
   }
 
   input.style.display = 'none';
@@ -119,9 +118,9 @@ export function useFileDialog(input: UseFileDialogOptions = {}): UseFileDialogRe
     }
   };
 
-  onMount(() => {
+  onSettled(() => {
     createAndSetupInput();
-    onCleanup(() => inputRef?.remove());
+    return () => inputRef?.remove();
   });
 
   const reset = () => {

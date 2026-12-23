@@ -1,4 +1,4 @@
-import { Accessor, createEffect, createSignal, onCleanup } from 'solid-js';
+import { Accessor, createEffect, createSignal } from 'solid-js';
 
 function useLatestRef<T>(value: T) {
   const ref = { current: value };
@@ -79,7 +79,7 @@ export interface UseFloatingWindowReturnValue<T extends HTMLElement> {
 export function useFloatingWindow<T extends HTMLElement = HTMLDivElement>(
   options: UseFloatingWindowOptions = {},
 ): UseFloatingWindowReturnValue<T> {
-  const [element, setElement] = createSignal<T | null>(null);
+  const [element, setElement] = createSignal<T | null>(null, { ownedWrite: true });
   const [isDragging, setIsDragging] = createSignal(false);
 
   const ref = { current: null as T | null };
@@ -116,16 +116,7 @@ export function useFloatingWindow<T extends HTMLElement = HTMLDivElement>(
     }
   };
 
-  createEffect(() => {
-    const el = element();
-    void options.constrainOffset;
-    void options.initialPosition?.top;
-    void options.initialPosition?.left;
-    void options.initialPosition?.right;
-    void options.initialPosition?.bottom;
-    void options.constrainToViewport;
-    void options.strategy;
-
+  createEffect(element, el => {
     if (!initialized.current && el) {
       initialized.current = true;
       const strategy = optionsRef.current.strategy ?? 'fixed';
@@ -138,21 +129,7 @@ export function useFloatingWindow<T extends HTMLElement = HTMLDivElement>(
     }
   });
 
-  createEffect(() => {
-    const el = element();
-    optionsRef.current = options;
-    // Track option deps
-    void options.constrainToViewport;
-    void options.constrainOffset;
-    void options.dragHandleSelector;
-    void options.excludeDragHandleSelector;
-    void options.axis;
-    void options.strategy;
-    void options.initialPosition?.top;
-    void options.initialPosition?.left;
-    void options.initialPosition?.right;
-    void options.initialPosition?.bottom;
-
+  createEffect(element, el => {
     if (!el) {
       return;
     }
@@ -250,17 +227,18 @@ export function useFloatingWindow<T extends HTMLElement = HTMLDivElement>(
     el.addEventListener('mousedown', onStart, { signal });
     el.addEventListener('touchstart', onStart, { signal, passive: false });
 
-    onCleanup(() => {
-      controller.abort();
-    });
+    return () => controller.abort();
   });
 
-  createEffect(() => {
-    const el = element();
-    void options.constrainToViewport;
-    void options.constrainOffset;
-    void options.strategy;
+  // Observing again calls back right away, so changed bounds apply without a resize
+  const getBounds = () => ({
+    el: element(),
+    constrainToViewport: options.constrainToViewport,
+    constrainOffset: options.constrainOffset,
+    strategy: options.strategy,
+  });
 
+  createEffect(getBounds, ({ el }) => {
     if (!el) {
       return;
     }
@@ -274,9 +252,7 @@ export function useFloatingWindow<T extends HTMLElement = HTMLDivElement>(
 
     observer.observe(el);
 
-    onCleanup(() => {
-      observer.disconnect();
-    });
+    return () => observer.disconnect();
   });
 
   const setPosition = (position: FloatingWindowPositionConfig) => {
@@ -396,7 +372,9 @@ function calculateInitialPosition(
     y = px(style.top) || bounds.height - height - px(style.bottom) || offset;
   }
 
-  return options.constrainToViewport ? clampToBounds(x, y, el, options.constrainOffset, bounds) : { x, y };
+  return options.constrainToViewport
+    ? clampToBounds(x, y, el, options.constrainOffset, bounds)
+    : { x, y };
 }
 
 function getConstrainedPosition(

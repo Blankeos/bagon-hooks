@@ -1,4 +1,4 @@
-import { Accessor, createSignal, onCleanup, onMount } from 'solid-js';
+import { Accessor, createSignal, onSettled } from 'solid-js';
 
 export type ScrollDirection = 'up' | 'down' | 'unknown';
 
@@ -15,7 +15,7 @@ export function useScrollDirection(): Accessor<ScrollDirection> {
   let isResizing = false;
   let resizeTimer: number | undefined;
 
-  onMount(() => {
+  onSettled(() => {
     lastScrollTop = getScrollTop();
 
     const handleScroll = () => {
@@ -42,11 +42,11 @@ export function useScrollDirection(): Accessor<ScrollDirection> {
     window.addEventListener('scroll', handleScroll);
     window.addEventListener('resize', handleResize);
 
-    onCleanup(() => {
+    return () => {
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', handleResize);
       window.clearTimeout(resizeTimer);
-    });
+    };
   });
 
   return scrollDirection;

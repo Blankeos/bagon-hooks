@@ -1,5 +1,5 @@
 // @ts-nocheck — faithful upstream port; noUncheckedIndexedAccess noise on mask slot indexing
-import { Accessor, createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
+import { Accessor, createEffect, createMemo, createSignal } from 'solid-js';
 
 const DEFAULT_TOKENS: Record<string, RegExp> = {
   '9': /[0-9]/,
@@ -352,7 +352,6 @@ export function generatePattern(mode: 'full' | 'full-inexact', options: UseMaskO
   return pattern;
 }
 
-
 function findNextEditablePosition(from: number, slots: MaskSlot[], value: string): number {
   let pos = from;
   while (pos < slots.length && pos < value.length && slots[pos] && slots[pos].type === 'literal') {
@@ -366,8 +365,8 @@ export function useMask(options: UseMaskOptions): UseMaskReturnValue {
   optionsRef.current = options;
 
   const inputRef = { current: null as HTMLInputElement | null };
-  const [maskedValue, setMaskedValue] = createSignal('');
-  const [rawValue, setRawValue] = createSignal('');
+  const [maskedValue, setMaskedValue] = createSignal('', { ownedWrite: true });
+  const [rawValue, setRawValue] = createSignal('', { ownedWrite: true });
   const processedRef = { current: '' };
   const displayValueRef = { current: '' };
   const rawValueRef = { current: '' };
@@ -376,130 +375,127 @@ export function useMask(options: UseMaskOptions): UseMaskReturnValue {
   const undoStackRef = { current: [] as UndoState[] };
   const redoStackRef = { current: [] as UndoState[] };
 
-  const getOptions = (() => {
+  const getOptions = () => {
     const opts = optionsRef.current;
     return getResolvedOptions(opts, rawValue());
-  });
+  };
 
-  const applyValue = (
-    ({
+  const applyValue = ({
+    reprocessed,
+    newRaw,
+    displayValue,
+    resolvedSlots,
+    cursorPos,
+    notifyChange,
+  }: {
+    reprocessed: string;
+    newRaw: string;
+    displayValue: string;
+    resolvedSlots: MaskSlot[];
+    cursorPos?: number;
+    notifyChange: boolean;
+  }) => {
+    const opts = optionsRef.current;
+
+    processedRef.current = reprocessed;
+    displayValueRef.current = displayValue;
+    rawValueRef.current = newRaw;
+    setMaskedValue(displayValue);
+    setRawValue(newRaw);
+
+    if (inputRef.current) {
+      inputRef.current.value = displayValue;
+      if (cursorPos !== undefined && document.activeElement === inputRef.current) {
+        const pos = Math.min(cursorPos, reprocessed.length);
+        inputRef.current.setSelectionRange(pos, pos);
+      }
+    }
+
+    if (notifyChange && opts.onChangeRaw) {
+      opts.onChangeRaw(newRaw, displayValue);
+    }
+
+    const complete = checkComplete(reprocessed, resolvedSlots);
+    if (notifyChange && complete && !wasCompleteRef.current && opts.onComplete) {
+      opts.onComplete(displayValue, newRaw);
+    }
+    wasCompleteRef.current = complete;
+  };
+
+  const updateValue = (newMasked: string, cursorPos?: number) => {
+    const opts = optionsRef.current;
+    const { slots } = getResolvedOptions(
+      opts,
+      extractRaw(newMasked, getResolvedOptions(opts, '').slots)
+    );
+    const raw = extractRaw(newMasked, slots);
+
+    const { slots: resolvedSlots, slotChar } = getResolvedOptions(opts, raw);
+
+    const reprocessed = processInput(newMasked, resolvedSlots, slotChar);
+    const newRaw = extractRaw(reprocessed, resolvedSlots);
+
+    const showSlots = opts.alwaysShowMask || isFocusedRef.current;
+    const showOnFocus = opts.showMaskOnFocus !== false;
+    const shouldShowSlots = showSlots && (showOnFocus || reprocessed.length > 0);
+
+    const displayValue = buildDisplayValue(reprocessed, resolvedSlots, slotChar, shouldShowSlots);
+
+    applyValue({
       reprocessed,
       newRaw,
       displayValue,
       resolvedSlots,
       cursorPos,
-      notifyChange,
-    }: {
-      reprocessed: string;
-      newRaw: string;
-      displayValue: string;
-      resolvedSlots: MaskSlot[];
-      cursorPos?: number;
-      notifyChange: boolean;
-    }) => {
-      const opts = optionsRef.current;
-
-      processedRef.current = reprocessed;
-      displayValueRef.current = displayValue;
-      rawValueRef.current = newRaw;
-      setMaskedValue(displayValue);
-      setRawValue(newRaw);
-
-      if (inputRef.current) {
-        inputRef.current.value = displayValue;
-        if (cursorPos !== undefined && document.activeElement === inputRef.current) {
-          const pos = Math.min(cursorPos, reprocessed.length);
-          inputRef.current.setSelectionRange(pos, pos);
-        }
-      }
-
-      if (notifyChange && opts.onChangeRaw) {
-        opts.onChangeRaw(newRaw, displayValue);
-      }
-
-      const complete = checkComplete(reprocessed, resolvedSlots);
-      if (notifyChange && complete && !wasCompleteRef.current && opts.onComplete) {
-        opts.onComplete(displayValue, newRaw);
-      }
-      wasCompleteRef.current = complete;
+      notifyChange: true,
     });
 
-  const updateValue = (
-    (newMasked: string, cursorPos?: number) => {
-      const opts = optionsRef.current;
-      const { slots } = getResolvedOptions(
-        opts,
-        extractRaw(newMasked, getResolvedOptions(opts, '').slots)
-      );
-      const raw = extractRaw(newMasked, slots);
+    return { displayValue, newRaw, reprocessed, resolvedSlots };
+  };
 
-      const { slots: resolvedSlots, slotChar } = getResolvedOptions(opts, raw);
+  const initializeInputValue = (node: HTMLInputElement) => {
+    const opts = optionsRef.current;
 
-      const reprocessed = processInput(newMasked, resolvedSlots, slotChar);
-      const newRaw = extractRaw(reprocessed, resolvedSlots);
+    if (!node.value) {
+      return false;
+    }
 
-      const showSlots = opts.alwaysShowMask || isFocusedRef.current;
-      const showOnFocus = opts.showMaskOnFocus !== false;
-      const shouldShowSlots = showSlots && (showOnFocus || reprocessed.length > 0);
+    // When the input already shows our own output, re-apply it from the raw value
+    // (re-parsing the display value would lose characters the transform produced).
+    const isOwnValue = node.value === displayValueRef.current;
+    const {
+      slots: initialSlots,
+      slotChar: initialSlotChar,
+      transform,
+    } = getResolvedOptions(opts, '');
 
-      const displayValue = buildDisplayValue(reprocessed, resolvedSlots, slotChar, shouldShowSlots);
+    const parse = (slots: MaskSlot[], slotCharOption: string | null | undefined) =>
+      isOwnValue
+        ? applyMaskToRaw(rawValueRef.current, slots, slotCharOption)
+        : processInput(node.value, slots, slotCharOption, transform);
 
-      applyValue({
-        reprocessed,
-        newRaw,
-        displayValue,
-        resolvedSlots,
-        cursorPos,
-        notifyChange: true,
-      });
+    const initialProcessed = parse(initialSlots, initialSlotChar);
+    const initialRaw = extractRaw(initialProcessed, initialSlots);
+    const { slots: resolvedSlots, slotChar } = getResolvedOptions(opts, initialRaw);
+    const reprocessed = parse(resolvedSlots, slotChar);
+    const newRaw = extractRaw(reprocessed, resolvedSlots);
+    const showSlots = opts.alwaysShowMask || isFocusedRef.current;
+    const showOnFocus = opts.showMaskOnFocus !== false;
+    const shouldShowSlots = showSlots && (showOnFocus || reprocessed.length > 0);
+    const displayValue = buildDisplayValue(reprocessed, resolvedSlots, slotChar, shouldShowSlots);
 
-      return { displayValue, newRaw, reprocessed, resolvedSlots };
+    applyValue({
+      reprocessed,
+      newRaw,
+      displayValue,
+      resolvedSlots,
+      notifyChange: false,
     });
 
-  const initializeInputValue = (
-    (node: HTMLInputElement) => {
-      const opts = optionsRef.current;
+    return true;
+  };
 
-      if (!node.value) {
-        return false;
-      }
-
-      // When the input already shows our own output, re-apply it from the raw value
-      // (re-parsing the display value would lose characters the transform produced).
-      const isOwnValue = node.value === displayValueRef.current;
-      const {
-        slots: initialSlots,
-        slotChar: initialSlotChar,
-        transform,
-      } = getResolvedOptions(opts, '');
-
-      const parse = (slots: MaskSlot[], slotCharOption: string | null | undefined) =>
-        isOwnValue
-          ? applyMaskToRaw(rawValueRef.current, slots, slotCharOption)
-          : processInput(node.value, slots, slotCharOption, transform);
-
-      const initialProcessed = parse(initialSlots, initialSlotChar);
-      const initialRaw = extractRaw(initialProcessed, initialSlots);
-      const { slots: resolvedSlots, slotChar } = getResolvedOptions(opts, initialRaw);
-      const reprocessed = parse(resolvedSlots, slotChar);
-      const newRaw = extractRaw(reprocessed, resolvedSlots);
-      const showSlots = opts.alwaysShowMask || isFocusedRef.current;
-      const showOnFocus = opts.showMaskOnFocus !== false;
-      const shouldShowSlots = showSlots && (showOnFocus || reprocessed.length > 0);
-      const displayValue = buildDisplayValue(reprocessed, resolvedSlots, slotChar, shouldShowSlots);
-
-      applyValue({
-        reprocessed,
-        newRaw,
-        displayValue,
-        resolvedSlots,
-        notifyChange: false,
-      });
-
-      return true;
-    });
-
-  const pushUndoState = (() => {
+  const pushUndoState = () => {
     const input = inputRef.current;
     const selectionStart = input?.selectionStart ?? rawValueRef.current.length;
     const state: UndoState = {
@@ -516,65 +512,63 @@ export function useMask(options: UseMaskOptions): UseMaskReturnValue {
       stack.shift();
     }
     redoStackRef.current = [];
-  });
+  };
 
-  const applyHistoryState = (
-    (target: UndoState) => {
-      const opts = optionsRef.current;
-      const { slots, slotChar, transform } = getResolvedOptions(opts, target.rawValue);
-      const newMasked = applyMaskToRaw(target.rawValue, slots, slotChar, transform);
-      updateValue(newMasked, target.selectionStart);
-    });
+  const applyHistoryState = (target: UndoState) => {
+    const opts = optionsRef.current;
+    const { slots, slotChar, transform } = getResolvedOptions(opts, target.rawValue);
+    const newMasked = applyMaskToRaw(target.rawValue, slots, slotChar, transform);
+    updateValue(newMasked, target.selectionStart);
+  };
 
-  const handleInput = (
-    (e: Event) => {
-      const input = e.target as HTMLInputElement;
-      const opts = optionsRef.current;
+  const handleInput = (e: Event) => {
+    const input = e.target as HTMLInputElement;
+    const opts = optionsRef.current;
 
-      const { slots: resolvedSlots, slotChar, transform } = getResolvedOptions(opts, '');
-      const prev = displayValueRef.current;
-      const curr = input.value;
+    const { slots: resolvedSlots, slotChar, transform } = getResolvedOptions(opts, '');
+    const prev = displayValueRef.current;
+    const curr = input.value;
 
-      let prefixLen = 0;
-      const maxPrefix = Math.min(prev.length, curr.length);
-      while (prefixLen < maxPrefix && prev[prefixLen] === curr[prefixLen]) {
-        prefixLen++;
-      }
+    let prefixLen = 0;
+    const maxPrefix = Math.min(prev.length, curr.length);
+    while (prefixLen < maxPrefix && prev[prefixLen] === curr[prefixLen]) {
+      prefixLen++;
+    }
 
-      let suffixLen = 0;
-      const maxSuffix = Math.min(prev.length - prefixLen, curr.length - prefixLen);
-      while (
-        suffixLen < maxSuffix &&
-        prev[prev.length - 1 - suffixLen] === curr[curr.length - 1 - suffixLen]
-      ) {
-        suffixLen++;
-      }
+    let suffixLen = 0;
+    const maxSuffix = Math.min(prev.length - prefixLen, curr.length - prefixLen);
+    while (
+      suffixLen < maxSuffix &&
+      prev[prev.length - 1 - suffixLen] === curr[curr.length - 1 - suffixLen]
+    ) {
+      suffixLen++;
+    }
 
-      const insertedText = curr.slice(prefixLen, curr.length - suffixLen);
-      const removedEnd = prev.length - suffixLen;
+    const insertedText = curr.slice(prefixLen, curr.length - suffixLen);
+    const removedEnd = prev.length - suffixLen;
 
-      const beforeRaw = extractRaw(prev.slice(0, prefixLen), resolvedSlots.slice(0, prefixLen));
-      const afterRaw = extractRaw(prev.slice(removedEnd), resolvedSlots.slice(removedEnd));
-      const reformatted = applyMaskToRaw(
-        beforeRaw + insertedText + afterRaw,
-        resolvedSlots,
-        slotChar,
-        transform
-      );
-      const maskedPrefix = applyMaskToRaw(
-        beforeRaw + insertedText,
-        resolvedSlots,
-        slotChar,
-        transform
-      );
+    const beforeRaw = extractRaw(prev.slice(0, prefixLen), resolvedSlots.slice(0, prefixLen));
+    const afterRaw = extractRaw(prev.slice(removedEnd), resolvedSlots.slice(removedEnd));
+    const reformatted = applyMaskToRaw(
+      beforeRaw + insertedText + afterRaw,
+      resolvedSlots,
+      slotChar,
+      transform
+    );
+    const maskedPrefix = applyMaskToRaw(
+      beforeRaw + insertedText,
+      resolvedSlots,
+      slotChar,
+      transform
+    );
 
-      if (reformatted !== prev) {
-        pushUndoState();
-      }
-      updateValue(reformatted, maskedPrefix.length);
-    });
+    if (reformatted !== prev) {
+      pushUndoState();
+    }
+    updateValue(reformatted, maskedPrefix.length);
+  };
 
-  const clampCursorToProcessed = ((input: HTMLInputElement) => {
+  const clampCursorToProcessed = (input: HTMLInputElement) => {
     const start = input.selectionStart ?? 0;
     const end = input.selectionEnd ?? 0;
     if (start !== end) {
@@ -593,9 +587,9 @@ export function useMask(options: UseMaskOptions): UseMaskReturnValue {
     if (start > endPos || start < startPos) {
       input.setSelectionRange(endPos, endPos);
     }
-  });
+  };
 
-  const handleFocus = (() => {
+  const handleFocus = () => {
     isFocusedRef.current = true;
     const opts = optionsRef.current;
     const input = inputRef.current;
@@ -620,18 +614,18 @@ export function useMask(options: UseMaskOptions): UseMaskReturnValue {
         clampCursorToProcessed(input);
       }
     });
-  });
+  };
 
-  const handleMouseUp = (() => {
+  const handleMouseUp = () => {
     const input = inputRef.current;
     if (!input || input !== document.activeElement) {
       return;
     }
 
     clampCursorToProcessed(input);
-  });
+  };
 
-  const handleMouseDown = (() => {
+  const handleMouseDown = () => {
     const input = inputRef.current;
     if (!input) {
       return;
@@ -660,9 +654,9 @@ export function useMask(options: UseMaskOptions): UseMaskReturnValue {
         input.setSelectionRange(endPos, endPos);
       }
     });
-  });
+  };
 
-  const handleBlur = (() => {
+  const handleBlur = () => {
     isFocusedRef.current = false;
     const opts = optionsRef.current;
     const input = inputRef.current;
@@ -671,7 +665,7 @@ export function useMask(options: UseMaskOptions): UseMaskReturnValue {
       return;
     }
 
-    const { slots, slotChar } = getResolvedOptions(opts, rawValue());
+    const { slots, slotChar } = getResolvedOptions(opts, rawValueRef.current);
     const expectedFocusDisplay = buildDisplayValue(processedRef.current, slots, slotChar, true);
     const processed =
       input.value === expectedFocusDisplay
@@ -722,219 +716,204 @@ export function useMask(options: UseMaskOptions): UseMaskReturnValue {
       displayValueRef.current = display;
       setMaskedValue(display);
     }
-  });
+  };
 
-  const handleKeyDown = (
-    (e: KeyboardEvent) => {
-      if (typeof e.key !== 'string') {
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (typeof e.key !== 'string') {
+      return;
+    }
+
+    const input = e.target as HTMLInputElement;
+    const opts = optionsRef.current;
+
+    const { slots, slotChar, transform } = getResolvedOptions(opts, rawValueRef.current);
+    const start = input.selectionStart ?? 0;
+    const end = input.selectionEnd ?? 0;
+    const processed = processedRef.current;
+
+    const modifier = e.metaKey || (e.ctrlKey && !e.altKey);
+    const key = e.key.toLowerCase();
+
+    if (modifier && key === 'z' && !e.shiftKey) {
+      e.preventDefault();
+      const prev = undoStackRef.current.pop();
+      if (!prev) {
         return;
       }
+      redoStackRef.current.push({
+        rawValue: rawValueRef.current,
+        selectionStart: input.selectionStart ?? 0,
+      });
+      applyHistoryState(prev);
+      return;
+    }
 
-      const input = e.target as HTMLInputElement;
-      const opts = optionsRef.current;
-
-      const { slots, slotChar, transform } = getResolvedOptions(opts, rawValue());
-      const start = input.selectionStart ?? 0;
-      const end = input.selectionEnd ?? 0;
-      const processed = processedRef.current;
-
-      const modifier = e.metaKey || (e.ctrlKey && !e.altKey);
-      const key = e.key.toLowerCase();
-
-      if (modifier && key === 'z' && !e.shiftKey) {
-        e.preventDefault();
-        const prev = undoStackRef.current.pop();
-        if (!prev) {
-          return;
-        }
-        redoStackRef.current.push({
-          rawValue: rawValueRef.current,
-          selectionStart: input.selectionStart ?? 0,
-        });
-        applyHistoryState(prev);
+    if (modifier && ((key === 'z' && e.shiftKey) || (key === 'y' && !e.shiftKey))) {
+      e.preventDefault();
+      const next = redoStackRef.current.pop();
+      if (!next) {
         return;
       }
+      undoStackRef.current.push({
+        rawValue: rawValueRef.current,
+        selectionStart: input.selectionStart ?? 0,
+      });
+      applyHistoryState(next);
+      return;
+    }
 
-      if (modifier && ((key === 'z' && e.shiftKey) || (key === 'y' && !e.shiftKey))) {
-        e.preventDefault();
-        const next = redoStackRef.current.pop();
-        if (!next) {
-          return;
-        }
-        undoStackRef.current.push({
-          rawValue: rawValueRef.current,
-          selectionStart: input.selectionStart ?? 0,
-        });
-        applyHistoryState(next);
-        return;
-      }
+    if (e.key === 'Backspace') {
+      e.preventDefault();
 
-      if (e.key === 'Backspace') {
-        e.preventDefault();
-
-        if (e.metaKey || (e.ctrlKey && !e.altKey)) {
-          const clampedStart = Math.min(start, processed.length);
-          const afterRaw = extractRaw(processed.slice(clampedStart), slots.slice(clampedStart));
-          const newValue = applyMaskToRaw(afterRaw, slots, slotChar, transform);
-          pushUndoState();
-          updateValue(newValue, 0);
-          return;
-        }
-
-        if (start !== end) {
-          const clampedEnd = Math.min(end, processed.length);
-          const before = processed.slice(0, start);
-          const afterRaw = extractRaw(processed.slice(clampedEnd), slots.slice(clampedEnd));
-          const newValue = applyMaskToRaw(
-            extractRaw(before, slots) + afterRaw,
-            slots,
-            slotChar,
-            transform
-          );
-          pushUndoState();
-          updateValue(newValue, start);
-          return;
-        }
-
-        if (start === 0) {
-          return;
-        }
-
-        let deletePos = start - 1;
-        while (deletePos >= 0 && slots[deletePos] && slots[deletePos].type === 'literal') {
-          deletePos--;
-        }
-
-        if (deletePos < 0) {
-          return;
-        }
-
-        const beforeRaw = extractRaw(processed.slice(0, deletePos), slots.slice(0, deletePos));
-        const afterRaw = extractRaw(processed.slice(deletePos + 1), slots.slice(deletePos + 1));
-        const newValue = applyMaskToRaw(beforeRaw + afterRaw, slots, slotChar, transform);
+      if (e.metaKey || (e.ctrlKey && !e.altKey)) {
+        const clampedStart = Math.min(start, processed.length);
+        const afterRaw = extractRaw(processed.slice(clampedStart), slots.slice(clampedStart));
+        const newValue = applyMaskToRaw(afterRaw, slots, slotChar, transform);
         pushUndoState();
-        updateValue(newValue, deletePos);
-      } else if (e.key === 'Delete') {
-        e.preventDefault();
+        updateValue(newValue, 0);
+        return;
+      }
 
-        if (start !== end) {
-          const clampedEnd = Math.min(end, processed.length);
-          const before = processed.slice(0, start);
-          const afterRaw = extractRaw(processed.slice(clampedEnd), slots.slice(clampedEnd));
-          const newValue = applyMaskToRaw(
-            extractRaw(before, slots) + afterRaw,
-            slots,
-            slotChar,
-            transform
-          );
-          pushUndoState();
-          updateValue(newValue, start);
-          return;
-        }
-
-        let deletePos = start;
-        while (
-          deletePos < slots.length &&
-          slots[deletePos] &&
-          slots[deletePos].type === 'literal'
-        ) {
-          deletePos++;
-        }
-
-        if (deletePos >= processed.length) {
-          return;
-        }
-
-        const beforeRaw = extractRaw(processed.slice(0, start), slots.slice(0, start));
-        const afterRaw = extractRaw(processed.slice(deletePos + 1), slots.slice(deletePos + 1));
-        const newValue = applyMaskToRaw(beforeRaw + afterRaw, slots, slotChar, transform);
+      if (start !== end) {
+        const clampedEnd = Math.min(end, processed.length);
+        const before = processed.slice(0, start);
+        const afterRaw = extractRaw(processed.slice(clampedEnd), slots.slice(clampedEnd));
+        const newValue = applyMaskToRaw(
+          extractRaw(before, slots) + afterRaw,
+          slots,
+          slotChar,
+          transform
+        );
         pushUndoState();
         updateValue(newValue, start);
-      } else if (e.key === 'ArrowRight' && !e.shiftKey) {
-        const nextPos = findNextEditablePosition(start + 1, slots, input.value);
-        if (nextPos !== start + 1) {
-          e.preventDefault();
-          input.setSelectionRange(nextPos, nextPos);
-        }
-      } else if (e.key === 'ArrowLeft' && !e.shiftKey) {
-        if (start > 0) {
-          const prevToken = findPrevTokenIndex(slots, start - 1);
-          if (prevToken >= 0 && prevToken !== start - 1) {
-            e.preventDefault();
-            input.setSelectionRange(prevToken + 1, prevToken + 1);
-          }
-        }
-      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-
-        let insertPos = Math.min(start, processed.length);
-        while (
-          insertPos < slots.length &&
-          slots[insertPos] &&
-          slots[insertPos].type === 'literal'
-        ) {
-          insertPos++;
-        }
-
-        if (insertPos >= slots.length) {
-          return;
-        }
-
-        const slot = slots[insertPos];
-        const ch = transform ? transform(e.key) : e.key;
-        if (!slot.pattern!.test(ch)) {
-          return;
-        }
-
-        const beforeRaw = extractRaw(processed.slice(0, insertPos), slots.slice(0, insertPos));
-        const afterRaw =
-          start < end
-            ? extractRaw(
-                processed.slice(Math.min(end, processed.length)),
-                slots.slice(Math.min(end, processed.length))
-              )
-            : extractRaw(processed.slice(insertPos), slots.slice(insertPos));
-        const newValue = applyMaskToRaw(beforeRaw + ch + afterRaw, slots, slotChar, transform);
-        const newCursorPos = findNextEditablePosition(insertPos + 1, slots, newValue);
-        pushUndoState();
-        updateValue(newValue, newCursorPos);
+        return;
       }
-    });
 
-  const handlePaste = (
-    (e: ClipboardEvent) => {
-      e.preventDefault();
-      const input = e.target as HTMLInputElement;
-      const opts = optionsRef.current;
+      if (start === 0) {
+        return;
+      }
 
-      const pastedText = e.clipboardData?.getData('text') ?? '';
-      const start = input.selectionStart ?? 0;
-      const end = input.selectionEnd ?? 0;
-      const processed = processedRef.current;
+      let deletePos = start - 1;
+      while (deletePos >= 0 && slots[deletePos] && slots[deletePos].type === 'literal') {
+        deletePos--;
+      }
 
-      const { slots, slotChar, transform } = getResolvedOptions(opts, '');
-      const clampedStart = Math.min(start, processed.length);
-      const clampedEnd = Math.min(end, processed.length);
-      const beforeRaw = extractRaw(processed.slice(0, clampedStart), slots.slice(0, clampedStart));
-      const afterRaw = extractRaw(processed.slice(clampedEnd), slots.slice(clampedEnd));
-      const newValue = applyMaskToRaw(
-        beforeRaw + pastedText + afterRaw,
-        slots,
-        slotChar,
-        transform
-      );
+      if (deletePos < 0) {
+        return;
+      }
 
+      const beforeRaw = extractRaw(processed.slice(0, deletePos), slots.slice(0, deletePos));
+      const afterRaw = extractRaw(processed.slice(deletePos + 1), slots.slice(deletePos + 1));
+      const newValue = applyMaskToRaw(beforeRaw + afterRaw, slots, slotChar, transform);
       pushUndoState();
-      updateValue(newValue);
+      updateValue(newValue, deletePos);
+    } else if (e.key === 'Delete') {
+      e.preventDefault();
 
-      const maskedPrefix = applyMaskToRaw(beforeRaw + pastedText, slots, slotChar, transform);
-      const pasteEndPos = Math.min(maskedPrefix.length, slots.length);
-      if (input === document.activeElement) {
-        input.setSelectionRange(pasteEndPos, pasteEndPos);
+      if (start !== end) {
+        const clampedEnd = Math.min(end, processed.length);
+        const before = processed.slice(0, start);
+        const afterRaw = extractRaw(processed.slice(clampedEnd), slots.slice(clampedEnd));
+        const newValue = applyMaskToRaw(
+          extractRaw(before, slots) + afterRaw,
+          slots,
+          slotChar,
+          transform
+        );
+        pushUndoState();
+        updateValue(newValue, start);
+        return;
       }
-    });
 
-  const setAriaAttributes = ((input: HTMLInputElement) => {
+      let deletePos = start;
+      while (deletePos < slots.length && slots[deletePos] && slots[deletePos].type === 'literal') {
+        deletePos++;
+      }
+
+      if (deletePos >= processed.length) {
+        return;
+      }
+
+      const beforeRaw = extractRaw(processed.slice(0, start), slots.slice(0, start));
+      const afterRaw = extractRaw(processed.slice(deletePos + 1), slots.slice(deletePos + 1));
+      const newValue = applyMaskToRaw(beforeRaw + afterRaw, slots, slotChar, transform);
+      pushUndoState();
+      updateValue(newValue, start);
+    } else if (e.key === 'ArrowRight' && !e.shiftKey) {
+      const nextPos = findNextEditablePosition(start + 1, slots, input.value);
+      if (nextPos !== start + 1) {
+        e.preventDefault();
+        input.setSelectionRange(nextPos, nextPos);
+      }
+    } else if (e.key === 'ArrowLeft' && !e.shiftKey) {
+      if (start > 0) {
+        const prevToken = findPrevTokenIndex(slots, start - 1);
+        if (prevToken >= 0 && prevToken !== start - 1) {
+          e.preventDefault();
+          input.setSelectionRange(prevToken + 1, prevToken + 1);
+        }
+      }
+    } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+
+      let insertPos = Math.min(start, processed.length);
+      while (insertPos < slots.length && slots[insertPos] && slots[insertPos].type === 'literal') {
+        insertPos++;
+      }
+
+      if (insertPos >= slots.length) {
+        return;
+      }
+
+      const slot = slots[insertPos];
+      const ch = transform ? transform(e.key) : e.key;
+      if (!slot.pattern!.test(ch)) {
+        return;
+      }
+
+      const beforeRaw = extractRaw(processed.slice(0, insertPos), slots.slice(0, insertPos));
+      const afterRaw =
+        start < end
+          ? extractRaw(
+              processed.slice(Math.min(end, processed.length)),
+              slots.slice(Math.min(end, processed.length))
+            )
+          : extractRaw(processed.slice(insertPos), slots.slice(insertPos));
+      const newValue = applyMaskToRaw(beforeRaw + ch + afterRaw, slots, slotChar, transform);
+      const newCursorPos = findNextEditablePosition(insertPos + 1, slots, newValue);
+      pushUndoState();
+      updateValue(newValue, newCursorPos);
+    }
+  };
+
+  const handlePaste = (e: ClipboardEvent) => {
+    e.preventDefault();
+    const input = e.target as HTMLInputElement;
+    const opts = optionsRef.current;
+
+    const pastedText = e.clipboardData?.getData('text') ?? '';
+    const start = input.selectionStart ?? 0;
+    const end = input.selectionEnd ?? 0;
+    const processed = processedRef.current;
+
+    const { slots, slotChar, transform } = getResolvedOptions(opts, '');
+    const clampedStart = Math.min(start, processed.length);
+    const clampedEnd = Math.min(end, processed.length);
+    const beforeRaw = extractRaw(processed.slice(0, clampedStart), slots.slice(0, clampedStart));
+    const afterRaw = extractRaw(processed.slice(clampedEnd), slots.slice(clampedEnd));
+    const newValue = applyMaskToRaw(beforeRaw + pastedText + afterRaw, slots, slotChar, transform);
+
+    pushUndoState();
+    updateValue(newValue);
+
+    const maskedPrefix = applyMaskToRaw(beforeRaw + pastedText, slots, slotChar, transform);
+    const pasteEndPos = Math.min(maskedPrefix.length, slots.length);
+    if (input === document.activeElement) {
+      input.setSelectionRange(pasteEndPos, pasteEndPos);
+    }
+  };
+
+  const setAriaAttributes = (input: HTMLInputElement) => {
     const opts = optionsRef.current;
 
     if (opts.invalid) {
@@ -942,62 +921,64 @@ export function useMask(options: UseMaskOptions): UseMaskReturnValue {
     } else {
       input.removeAttribute('aria-invalid');
     }
-  });
+  };
 
-  const refCallback = (
-    (node: HTMLInputElement | null) => {
-      const prevInput = inputRef.current;
+  const refCallback = (node: HTMLInputElement | null) => {
+    const prevInput = inputRef.current;
 
-      if (prevInput) {
-        prevInput.removeEventListener('input', handleInput);
-        prevInput.removeEventListener('focus', handleFocus);
-        prevInput.removeEventListener('blur', handleBlur);
-        prevInput.removeEventListener('mousedown', handleMouseDown);
-        prevInput.removeEventListener('mouseup', handleMouseUp);
-        prevInput.removeEventListener('keydown', handleKeyDown as EventListener);
-        prevInput.removeEventListener('paste', handlePaste as EventListener);
-      }
-
-      inputRef.current = node;
-
-      if (node) {
-        node.addEventListener('input', handleInput);
-        node.addEventListener('focus', handleFocus);
-        node.addEventListener('blur', handleBlur);
-        node.addEventListener('mousedown', handleMouseDown);
-        node.addEventListener('mouseup', handleMouseUp);
-        node.addEventListener('keydown', handleKeyDown as EventListener);
-        node.addEventListener('paste', handlePaste as EventListener);
-
-        setAriaAttributes(node);
-
-        const hasInitialValue = initializeInputValue(node);
-
-        if (options.alwaysShowMask && !hasInitialValue) {
-          const { slots, slotChar } = getResolvedOptions(options, '');
-          const display = buildDisplayValue('', slots, slotChar, true);
-          node.value = display;
-          displayValueRef.current = display;
-          setMaskedValue(display);
-        }
-      }
-    });
-
-  createEffect(() => {
-    const input = inputRef.current;
-    if (!input) {
-      return;
+    if (prevInput) {
+      prevInput.removeEventListener('input', handleInput);
+      prevInput.removeEventListener('focus', handleFocus);
+      prevInput.removeEventListener('blur', handleBlur);
+      prevInput.removeEventListener('mousedown', handleMouseDown);
+      prevInput.removeEventListener('mouseup', handleMouseUp);
+      prevInput.removeEventListener('keydown', handleKeyDown as EventListener);
+      prevInput.removeEventListener('paste', handlePaste as EventListener);
     }
 
-    setAriaAttributes(input);
-  });
+    inputRef.current = node;
+
+    if (node) {
+      node.addEventListener('input', handleInput);
+      node.addEventListener('focus', handleFocus);
+      node.addEventListener('blur', handleBlur);
+      node.addEventListener('mousedown', handleMouseDown);
+      node.addEventListener('mouseup', handleMouseUp);
+      node.addEventListener('keydown', handleKeyDown as EventListener);
+      node.addEventListener('paste', handlePaste as EventListener);
+
+      setAriaAttributes(node);
+
+      const hasInitialValue = initializeInputValue(node);
+
+      if (options.alwaysShowMask && !hasInitialValue) {
+        const { slots, slotChar } = getResolvedOptions(options, '');
+        const display = buildDisplayValue('', slots, slotChar, true);
+        node.value = display;
+        displayValueRef.current = display;
+        setMaskedValue(display);
+      }
+    }
+  };
+
+  createEffect(
+    () => optionsRef.current.invalid,
+    () => {
+      const input = inputRef.current;
+      if (!input) {
+        return;
+      }
+
+      setAriaAttributes(input);
+    }
+  );
 
   const isComplete = createMemo(() => {
     const { slots } = getOptions();
     return checkComplete(processedRef.current, slots);
   });
 
-  const reset = (() => {
+  const reset = () => {
     const opts = optionsRef.current;
     const input = inputRef.current;
 
@@ -1025,7 +1006,7 @@ export function useMask(options: UseMaskOptions): UseMaskReturnValue {
     if (opts.onChangeRaw) {
       opts.onChangeRaw('', '');
     }
-  });
+  };
 
   return {
     ref: refCallback,

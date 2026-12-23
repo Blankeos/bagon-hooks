@@ -1,4 +1,4 @@
-import { createEffect, onCleanup } from 'solid-js';
+import { onSettled } from 'solid-js';
 
 export function useTimeout(
   callback: (...callbackParams: any[]) => void,
@@ -23,14 +23,12 @@ export function useTimeout(
     }
   };
 
-  createEffect(() => {
+  onSettled(() => {
     if (options.autoInvoke) {
       start();
     }
 
-    onCleanup(() => {
-      clear();
-    });
+    return clear;
   });
 
   return { start, clear };

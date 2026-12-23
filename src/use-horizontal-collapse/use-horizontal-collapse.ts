@@ -1,4 +1,5 @@
-import { Accessor, JSX, createSignal } from 'solid-js';
+import type { JSX } from '@solidjs/web';
+import { Accessor, createSignal, untrack } from 'solid-js';
 import { isMeasured } from '../use-collapse/use-collapse';
 import { useDidUpdate } from '../use-did-update/use-did-update';
 
@@ -44,11 +45,11 @@ interface GetHorizontalCollapsePropsInput {
 }
 
 interface GetHorizontalCollapsePropsReturnValue {
-  'aria-hidden': Accessor<boolean> | boolean;
-  inert: Accessor<boolean | undefined> | boolean | undefined;
+  'aria-hidden': Accessor<'true' | 'false'>;
+  inert: Accessor<boolean | undefined>;
   ref: (element: HTMLDivElement) => void;
   onTransitionEnd: (event: TransitionEvent) => void;
-  style: Accessor<JSX.CSSProperties> | JSX.CSSProperties;
+  style: Accessor<JSX.CSSProperties>;
 }
 
 export type UseHorizontalCollapseState = 'entering' | 'entered' | 'exiting' | 'exited';
@@ -78,7 +79,7 @@ export function useHorizontalCollapse({
   };
 
   let element: HTMLElement | null = null;
-  const initiallyExpanded = resolveExpanded(expanded);
+  const initiallyExpanded = untrack(() => resolveExpanded(expanded));
   const [styles, setStyles] = createSignal<JSX.CSSProperties>(
     initiallyExpanded ? {} : collapsedStyles,
   );
@@ -106,7 +107,7 @@ export function useHorizontalCollapse({
     transitionId += 1;
     const currentId = transitionId;
     const isCurrentTransition = () => transitionId === currentId && !!element;
-    const isExpanded = resolveExpanded(expanded);
+    const isExpanded = untrack(() => resolveExpanded(expanded));
     const shouldTransition = transitionDuration !== 0;
 
     if (shouldTransition) {
@@ -207,7 +208,7 @@ export function useHorizontalCollapse({
   return {
     state,
     getCollapseProps: input => ({
-      'aria-hidden': () => !resolveExpanded(expanded),
+      'aria-hidden': () => (resolveExpanded(expanded) ? 'false' : 'true'),
       inert: () => (!resolveExpanded(expanded) ? true : undefined),
       ref: (node: HTMLDivElement) => {
         element = node;

@@ -9,14 +9,7 @@ export function useToggle<T = boolean>(options: readonly T[] = [false, true] as 
   const [_options, _setOptions] = createSignal<typeof options>(options);
 
   function toggle() {
-    const value = _options()[0]!;
-    const index = Math.abs(_options()!.indexOf(value));
-
-    _setOptions(
-      _options()!
-        .slice(index + 1)
-        .concat(value),
-    );
+    _setOptions(([current, ...rest]) => [...rest, current!]);
   }
 
   const currentOption = createMemo(() => _options()[0]);

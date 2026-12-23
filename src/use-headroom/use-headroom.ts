@@ -33,51 +33,46 @@ export function useHeadroom(input: UseHeadroomInput = {}): UseHeadroomReturnValu
   const scrollDirection = useScrollDirection();
   const [scroll] = useWindowScroll();
 
-  let options = input;
-  createEffect(() => {
-    options = input;
+  const getScrollState = () => ({
+    scrollPosition: scroll().y,
+    isScrollingUp: scrollDirection() === 'up',
+    fixedAt: input.fixedAt ?? 0,
+    scrollDistance: input.scrollDistance ?? 100,
   });
 
   let isCurrentlyPinned = false;
   let wasFixed = false;
-  let prevIsFixed = isFixed(typeof window !== 'undefined' ? window.scrollY : 0, options.fixedAt ?? 0);
+  let prevIsFixed = isFixed(typeof window !== 'undefined' ? window.scrollY : 0, input.fixedAt ?? 0);
   let directionChangeScrollY = typeof window !== 'undefined' ? window.scrollY : 0;
   let progressAtDirectionChange = prevIsFixed ? 1 : 0;
   let prevIsScrollingUp = false;
 
   const [scrollProgress, setScrollProgress] = createSignal(prevIsFixed ? 1 : 0);
 
-  createEffect(() => {
-    const scrollPosition = scroll().y;
-    const isScrollingUp = scrollDirection() === 'up';
-    const fixedAt = options.fixedAt ?? 0;
+  createEffect(getScrollState, ({ scrollPosition, isScrollingUp, fixedAt }) => {
     const inFixedPosition = isFixed(scrollPosition, fixedAt);
 
     if (inFixedPosition && !isCurrentlyPinned) {
       isCurrentlyPinned = true;
-      options.onPin?.();
+      input.onPin?.();
     } else if (!inFixedPosition && isScrollingUp && !isCurrentlyPinned) {
       isCurrentlyPinned = true;
-      options.onPin?.();
+      input.onPin?.();
     } else if (!inFixedPosition && !isScrollingUp && isCurrentlyPinned) {
       isCurrentlyPinned = false;
-      options.onRelease?.();
+      input.onRelease?.();
     }
   });
 
-  createEffect(() => {
-    const currentlyInFixedZone = isFixed(scroll().y, options.fixedAt ?? 0);
+  createEffect(getScrollState, ({ scrollPosition, fixedAt }) => {
+    const currentlyInFixedZone = isFixed(scrollPosition, fixedAt);
     if (currentlyInFixedZone && !wasFixed) {
-      options.onFix?.();
+      input.onFix?.();
     }
     wasFixed = currentlyInFixedZone;
   });
 
-  createEffect(() => {
-    const scrollPosition = scroll().y;
-    const isScrollingUp = scrollDirection() === 'up';
-    const fixedAt = options.fixedAt ?? 0;
-    const scrollDistance = options.scrollDistance ?? 100;
+  createEffect(getScrollState, ({ scrollPosition, isScrollingUp, fixedAt, scrollDistance }) => {
     const currentlyFixed = isFixed(scrollPosition, fixedAt);
 
     // Detect fixed-zone transitions first. When leaving the fixed zone the baseline

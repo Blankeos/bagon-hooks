@@ -1,7 +1,14 @@
 // ./create-storage.ts
 
-import { createEffect, on, onCleanup, onMount } from 'solid-js';
-import { createStore, reconcile, SetStoreFunction, unwrap } from 'solid-js/store';
+import {
+  createEffect,
+  createStore,
+  onSettled,
+  reconcile,
+  snapshot,
+  untrack,
+  type StoreSetter,
+} from 'solid-js';
 import {
   _createStorageHandler,
   _deserializeJSON,
@@ -50,27 +57,46 @@ export function createStorageStore<T extends Object>(type: StorageType, hookName
       return storageValue !== null ? deserialize(storageValue) : (defaultValue as T);
     };
 
-    const [value, setValue] = createStore<T>(readStorageValue(getInitialValueInEffect));
+    const [value, setValue] = createStore<T>(
+      (untrack(() => readStorageValue(getInitialValueInEffect)) ?? {}) as any,
+    );
 
-    const setStorageValue: SetStoreFunction<T> = (...args: any[]) => {
-      setValue(...(args as [any]));
+    /** Makes the store equal to `next`, only what differs updates */
+    const replaceValue = (next: T | undefined) => {
+      setValue(draft => {
+        reconcile((next ?? {}) as T, 'id')(draft as any);
+      });
+    };
 
-      const val = unwrap(value);
-      setItem(getKey(), serialize(val));
-      window.dispatchEvent(new CustomEvent(eventName, { detail: { key: getKey(), value: val } }));
+    const setStorageValue: StoreSetter<T> = update => {
+      let result!: T;
+
+      setValue(draft => {
+        const returned = update(draft);
+        // `value` only updates after the current tick, the draft already has the changes
+        result = snapshot((returned ?? draft) as T);
+        return returned;
+      });
+
+      setItem(getKey(), serialize(result));
+      window.dispatchEvent(
+        new CustomEvent(eventName, { detail: { key: getKey(), value: result } }),
+      );
     };
 
     const removeStorageValue = () => {
       removeItem(getKey());
-      window.dispatchEvent(new CustomEvent(eventName, { detail: { key: getKey(), value: defaultValue } }));
+      window.dispatchEvent(
+        new CustomEvent(eventName, { detail: { key: getKey(), value: defaultValue } }),
+      );
     };
 
     // (Replaced useWindowEvent with this)
-    onMount(() => {
+    onSettled(() => {
       // 1. Storage Event
       const storageListener = (event: StorageEvent) => {
         if (event.storageArea === window[type] && event.key === getKey()) {
-          setValue(reconcile(deserialize(event.newValue ?? undefined) as any));
+          replaceValue(deserialize(event.newValue ?? undefined));
         }
       };
       window.addEventListener('storage', storageListener);
@@ -78,32 +104,31 @@ export function createStorageStore<T extends Object>(type: StorageType, hookName
       // 2. Custom Event (So the stored value is reactive)
       const customEventListener = (event: any) => {
         if (event.detail.key === getKey()) {
-          setValue(reconcile(event.detail.value));
+          replaceValue(event.detail.value);
         }
       };
       window.addEventListener(eventName, customEventListener);
 
-      onCleanup(() => {
+      return () => {
         window.removeEventListener('storage', storageListener);
         window.removeEventListener(eventName, customEventListener);
-      });
-    });
-
-    createEffect(() => {
-      if (defaultValue !== undefined && value === undefined) {
-        setStorageValue(reconcile(defaultValue));
-      }
+      };
     });
 
     // Runs on mount and whenever the key changes
-    createEffect(
-      on(getKey, () => {
-        const val = readStorageValue();
-        val !== undefined ? setStorageValue(val) : setValue(reconcile(val as any));
-      }),
-    );
+    createEffect(getKey, () => {
+      const stored = readStorageValue();
+      replaceValue(stored);
 
-    return [value === undefined ? defaultValue : value, setStorageValue, removeStorageValue] as [
+      if (stored !== undefined) {
+        setItem(getKey(), serialize(stored));
+        window.dispatchEvent(
+          new CustomEvent(eventName, { detail: { key: getKey(), value: stored } }),
+        );
+      }
+    });
+
+    return [value, setStorageValue, removeStorageValue] as [
       T,
       typeof setStorageValue,
       typeof removeStorageValue,
