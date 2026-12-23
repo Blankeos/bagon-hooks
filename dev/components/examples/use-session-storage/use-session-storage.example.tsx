@@ -3,7 +3,8 @@ import { ExampleBase } from '../example-base';
 import Code from './use-session-storage.code.mdx';
 
 export function UseSessionStorageExample() {
-  const [value, setValue, removeValue] = useSessionStorage('bagon-session-demo', {
+  const [value, setValue, removeValue] = useSessionStorage({
+    key: 'bagon-session-demo',
     defaultValue: 'hello session',
   });
 

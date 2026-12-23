@@ -2,7 +2,8 @@
 import { useSessionStorage } from 'bagon-hooks';
 
 export function UseSessionStorageExample() {
-  const [value, setValue, removeValue] = useSessionStorage('bagon-session-demo', {
+  const [value, setValue, removeValue] = useSessionStorage({
+    key: 'bagon-session-demo',
     defaultValue: 'hello session',
   });
 
