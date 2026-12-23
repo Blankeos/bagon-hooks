@@ -14,9 +14,7 @@ export function UseStateHistoryExample() {
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center text-sm">
         <div class="text-4xl font-bold">{value()}</div>
 
-        <div class="text-xs text-neutral-500">
-          history: {JSON.stringify(history())}
-        </div>
+        <div class="text-xs text-neutral-500">history: {JSON.stringify(history())}</div>
 
         <div class="flex flex-wrap justify-center gap-2">
           <button

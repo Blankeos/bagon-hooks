@@ -1,20 +1,16 @@
 import { useDisclosure } from 'src';
 
 import { Show } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 import { ExampleBase } from '../example-base';
 import Code from './use-disclosure.code.mdx';
 
 export function UseDisclosureExample() {
   const [opened, handlers] = useDisclosure(false);
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
   return (
     <ExampleBase
       title="useDisclosure"
       description="A simple hook to manage state for dialogs, modals, accordions, etc. Anything that needs to open/close/toggle."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full items-center justify-center gap-x-1 rounded-md border p-3 py-10 text-center text-sm">
         <button onClick={handlers.open} class="rounded bg-blue-500 px-4 py-2 text-white">

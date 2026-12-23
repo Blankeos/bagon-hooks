@@ -1,5 +1,4 @@
 import { createSignal } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 import { useHorizontalCollapse } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-horizontal-collapse.code.mdx';
@@ -9,14 +8,11 @@ export function UseHorizontalCollapseExample() {
   const { getCollapseProps, state } = useHorizontalCollapse({ expanded });
   const props = getCollapseProps();
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   return (
     <ExampleBase
       title="useHorizontalCollapse"
       description="Animate width for side panels and drawers."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center">
         <button
@@ -40,7 +36,9 @@ export function UseHorizontalCollapseExample() {
               <p>State: {state()}</p>
             </div>
           </div>
-          <div class="flex flex-1 items-center justify-center bg-neutral-50 text-sm">Main content</div>
+          <div class="flex flex-1 items-center justify-center bg-neutral-50 text-sm">
+            Main content
+          </div>
         </div>
       </div>
     </ExampleBase>

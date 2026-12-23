@@ -1,11 +1,12 @@
-import { FlowProps, JSX, mergeProps, ParentProps, VoidProps } from 'solid-js';
+import type { ComponentProps } from '@solidjs/web';
+import { merge } from 'solid-js';
 
 type LogoProps = {
   variant?: 'default' | 'inverted';
-} & JSX.SvgSVGAttributes<SVGSVGElement>;
+} & ComponentProps<'svg'>;
 
-export default function Logo(props: VoidProps<LogoProps>) {
-  const _props = mergeProps({ variant: 'default' }, props);
+export default function Logo(props: LogoProps) {
+  const _props = merge({ variant: 'default' }, props);
 
   return (
     <svg

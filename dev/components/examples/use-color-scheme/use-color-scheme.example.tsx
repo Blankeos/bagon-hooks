@@ -2,19 +2,14 @@ import { useColorScheme } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-color-scheme.code.mdx';
 
-import { useMDXComponents } from 'solid-jsx';
-
 export function UseColorSchemeExample() {
   const colorScheme = useColorScheme();
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
 
   return (
     <ExampleBase
       title="useColorScheme"
       description="A hook that returns system color scheme value i.e. either `dark` or `light`."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full items-center justify-center gap-x-1 rounded-md border p-3 py-10 text-center text-sm">
         <div

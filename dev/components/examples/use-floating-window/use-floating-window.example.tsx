@@ -1,13 +1,9 @@
-import { useMDXComponents } from 'solid-jsx';
-import { onMount } from 'solid-js';
+import { onSettled } from 'solid-js';
 import { useFloatingWindow } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-floating-window.code.mdx';
 
 export function UseFloatingWindowExample() {
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   const { ref, setPosition } = useFloatingWindow({
     strategy: 'absolute',
     constrainToViewport: true, // clamp to parent when absolute
@@ -30,7 +26,7 @@ export function UseFloatingWindowExample() {
     if (corner === 'br') setPosition({ top: height - h - pad, left: width - w - pad });
   };
 
-  onMount(() => {
+  onSettled(() => {
     // Ensure measured sizes are available before placing.
     place('tl');
   });
@@ -39,7 +35,7 @@ export function UseFloatingWindowExample() {
     <ExampleBase
       title="useFloatingWindow"
       description="Draggable floating window with optional absolute positioning and parent clamping."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div
         ref={playground}
@@ -48,28 +44,28 @@ export function UseFloatingWindowExample() {
         <div class="absolute left-2 top-2 z-10 flex flex-wrap gap-1">
           <button
             type="button"
-            class="rounded bg-white px-2 py-1 text-xs shadow border"
+            class="rounded border bg-white px-2 py-1 text-xs shadow"
             onClick={() => place('tl')}
           >
             Top-left
           </button>
           <button
             type="button"
-            class="rounded bg-white px-2 py-1 text-xs shadow border"
+            class="rounded border bg-white px-2 py-1 text-xs shadow"
             onClick={() => place('tr')}
           >
             Top-right
           </button>
           <button
             type="button"
-            class="rounded bg-white px-2 py-1 text-xs shadow border"
+            class="rounded border bg-white px-2 py-1 text-xs shadow"
             onClick={() => place('bl')}
           >
             Bottom-left
           </button>
           <button
             type="button"
-            class="rounded bg-white px-2 py-1 text-xs shadow border"
+            class="rounded border bg-white px-2 py-1 text-xs shadow"
             onClick={() => place('br')}
           >
             Bottom-right

@@ -1,4 +1,3 @@
-import { useMDXComponents } from 'solid-jsx';
 import { useMask } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-mask.code.mdx';
@@ -9,14 +8,11 @@ export function UseMaskExample() {
     slotChar: '_',
   });
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   return (
     <ExampleBase
       title="useMask"
       description="Format input values with a mask while tracking the raw unmasked value."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center text-sm">
         <input

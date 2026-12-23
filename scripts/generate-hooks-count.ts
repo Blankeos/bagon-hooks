@@ -10,7 +10,8 @@ const countTsFiles = (dir: string): number => {
     const isDirectory = fs.statSync(filePath).isDirectory();
 
     if (isDirectory) {
-      count += countTsFiles(filePath);
+      // Shared helpers, not hooks
+      if (file !== 'utils') count += countTsFiles(filePath);
     } else if (file.endsWith('.ts') && !['index.ts', 'utils.ts'].includes(file)) {
       count++;
     }

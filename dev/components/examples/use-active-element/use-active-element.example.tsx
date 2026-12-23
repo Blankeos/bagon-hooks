@@ -2,24 +2,21 @@ import { useActiveElement } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-active-element.code.mdx';
 
-import { useMDXComponents } from 'solid-jsx';
-
 function describe(element: Element | null) {
   if (!element) return 'null';
-  return element.id ? `${element.tagName.toLowerCase()}#${element.id}` : element.tagName.toLowerCase();
+  return element.id
+    ? `${element.tagName.toLowerCase()}#${element.id}`
+    : element.tagName.toLowerCase();
 }
 
 export function UseActiveElementExample() {
   const activeElement = useActiveElement();
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   return (
     <ExampleBase
       title="useActiveElement"
       description="Tracks the element that currently has focus."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center text-sm">
         <div>

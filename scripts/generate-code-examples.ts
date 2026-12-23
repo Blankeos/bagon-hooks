@@ -12,16 +12,14 @@ function transformContent(sourceContent: string, functionName: string) {
   for (const line of lines) {
     // Process imports
     if (line.includes('import')) {
-      if (line.includes("'src'")) {
-        finalLines.push(line.replace(/from 'src'/, "from 'bagon-hooks'"));
-      } else if (line.includes("'solid-js'") || line.includes("'solid-js/store'")) {
+      if (/from 'src(\/[^']*)?'/.test(line)) {
+        finalLines.push(line.replace(/from 'src(\/[^']*)?'/, "from 'bagon-hooks'"));
+      } else if (line.includes("'solid-js'") || line.includes("'@solidjs/web'")) {
         finalLines.push(line);
       }
       continue;
     }
 
-    if (line.includes('// @ts-ignore')) continue;
-    if (line.includes('const components: any = useMDXComponents();')) continue;
     if (line.includes('<ExampleBase')) {
       posInExampleBase = 'opening';
       continue;

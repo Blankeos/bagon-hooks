@@ -3,20 +3,16 @@ import { ExampleBase } from '../example-base';
 import Code from './use-debounced-value.code.mdx';
 
 import { createSignal } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 
 export function UseDebouncedValueExample() {
   const [signal, setSignal] = createSignal('');
   const [value, cancel, { flush }] = useDebouncedValue(signal, 500, { leading: true });
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   return (
     <ExampleBase
       title="useDebouncedValue"
       description="Debounced value from an existing signal (leading + flush)."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div
         data-testid="use-debounced-value"

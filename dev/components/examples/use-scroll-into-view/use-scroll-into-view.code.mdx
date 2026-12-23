@@ -1,10 +1,10 @@
 ```tsx
+import { useScrollIntoView } from 'bagon-hooks';
 
 export function UseScrollIntoViewExample() {
   const { scrollIntoView, targetRef, scrollableRef, scrolling } = useScrollIntoView({
     offset: 12,
   });
-
 
   return (
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center text-sm">

@@ -3,13 +3,9 @@ import { ExampleBase } from '../example-base';
 import Code from './use-toggle.code.mdx';
 
 import { createMemo, FlowProps } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 
 export function UseToggleExample() {
   const [value, toggle] = useToggle(['apple', 'orange', 'grape', 'kiwi'] as const);
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
 
   const color = createMemo(() => {
     if (value() === 'apple') return '#e5312f';
@@ -24,7 +20,7 @@ export function UseToggleExample() {
     <ExampleBase
       title="useToggle"
       description="A hook that toggles between two or multiple values (by implementing a common state pattern). Dev Note: Personally this can be called `useCycle` instead since it cycles through the options."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div
         class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center transition-colors"

@@ -2,7 +2,6 @@ import { useHotkeys, useOs } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-hotkeys.code.mdx';
 
-import { useMDXComponents } from 'solid-jsx';
 import { createSignal, FlowProps, VoidProps } from 'solid-js';
 
 export function UseHotkeysExample() {
@@ -28,15 +27,8 @@ export function UseHotkeysExample() {
 
   const os = useOs();
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   return (
-    <ExampleBase
-      title="useHotkeys"
-      description="Handle hotkeys easily"
-      code={<Code components={components} />}
-    >
+    <ExampleBase title="useHotkeys" description="Handle hotkeys easily" code={<Code />}>
       <div class="flex h-full w-full flex-wrap items-center justify-center gap-3 rounded-md border p-3 py-10 text-center">
         <Key activated={activatedHotkey() === 0}>{os() === 'macos' ? 'cmd' : 'ctrl'} + a</Key>
         <Key activated={activatedHotkey() === 1}>{os() === 'macos' ? 'cmd' : 'ctrl'} + Enter</Key>

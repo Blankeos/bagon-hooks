@@ -1,4 +1,3 @@
-import { useMDXComponents } from 'solid-jsx';
 import { useCountdown } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-countdown.code.mdx';
@@ -7,14 +6,11 @@ export function UseCountdownExample() {
   const countdown = useCountdown({ countStart: 10_000, interval: 1000 });
   const seconds = () => Math.ceil(countdown.count() / 1000);
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   return (
     <ExampleBase
       title="useCountdown"
       description="Headless countdown to a date or from a duration, with start / stop / reset. Never drifts."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center">
         <span class="text-3xl tabular-nums">{seconds()}s</span>

@@ -1,10 +1,8 @@
 ```tsx
 import { useElementSize, useIdle, useNetwork, useOs, useResizeObserver } from 'bagon-hooks';
 
-
 export function UseElementSizeExample() {
   const { ref, height, width } = useElementSize();
-
 
   return (
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-start">

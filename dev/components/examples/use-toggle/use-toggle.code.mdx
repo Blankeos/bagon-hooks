@@ -6,7 +6,6 @@ import { createMemo, FlowProps } from 'solid-js';
 export function UseToggleExample() {
   const [value, toggle] = useToggle(['apple', 'orange', 'grape', 'kiwi'] as const);
 
-
   const color = createMemo(() => {
     if (value() === 'apple') return '#e5312f';
     if (value() === 'orange') return '#fc8627';

@@ -32,11 +32,11 @@ export function UseMapExample() {
         </div>
 
         <ul class="max-h-40 w-full max-w-sm space-y-1 overflow-y-auto text-sm">
-          <For each={[...map()]}>
-            {([key, value]) => (
+          <For each={[...map().keys()]}>
+            {key => (
               <li class="flex items-center justify-between gap-2 rounded-md border px-2 py-1">
                 <span>
-                  {key}: {value}
+                  {key}: {map.get(key)}
                 </span>
                 <button
                   class="rounded-md bg-gray-400 px-2 py-1 text-xs text-white transition active:scale-90"
