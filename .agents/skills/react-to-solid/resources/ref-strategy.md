@@ -7,15 +7,16 @@ Choosing wrong = listeners never bind or effects never re-run.
 **When:** a `createEffect` must react to the element appearing / changing.
 
 ```ts
-const [ref, setRef] = createSignal<HTMLElement>();
-createEffect(() => {
-  const el = ref();
+const [ref, setRef] = createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true });
+createEffect(ref, el => {
   if (!el) return;
   // bind to el…
-  onCleanup(() => { /* unbind */ });
+  return () => { /* unbind */ };
 });
 return setRef; // <div ref={setRef} />
 ```
+
+`ownedWrite` allows the write: refs run while the component is still being built.
 
 Why not `let`? Assigning `el = node` does not notify Solid; the effect won't re-run.
 
@@ -27,16 +28,21 @@ Docs: https://docs.solidjs.com/concepts/refs#signals-as-refs
 
 ```ts
 let observer: IntersectionObserver | null = null;
-const ref = (element: Element | null) => {
+const disconnect = () => {
   observer?.disconnect();
   observer = null;
-  if (!element) return;
+};
+onCleanup(disconnect); // in the hook body
+const ref = (element: Element) => {
+  disconnect();
   observer = new IntersectionObserver(/* … */);
   observer.observe(element);
 };
 ```
 
 Typical for IntersectionObserver / one-shot attach APIs.
+
+Solid never calls a ref with `null`, and `onCleanup` inside a ref does nothing (no owner). If you must know when the element goes away while the hook lives on, watch its root with a `MutationObserver` and check `node.isConnected`.
 
 ## Bare `let`
 
@@ -50,7 +56,7 @@ Typical for IntersectionObserver / one-shot attach APIs.
 
 **When:** frequent updates to a struct (e.g. DOMRect).
 
-Keep the node in a signal ref; keep the data in `createStore` + `reconcile`. A nested key (`{ rect }`) often makes store paths cleaner.
+Keep the node in a signal ref; keep the data in `createStore` + `reconcile`. 
 
 ## Merging refs (TODO — harden with real ports)
 
