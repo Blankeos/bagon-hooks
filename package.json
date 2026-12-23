@@ -44,7 +44,7 @@
     "preview:site": "vite preview dev",
     "test": "vitest run",
     "prepublishOnly": "bun run build",
-    "ci": "bun run lint && bun run build",
+    "ci": "bun run lint && bun run build && bun run test",
     "publish-ci": "bun run lint && bun run build && changeset publish",
     "format": "prettier --ignore-path .gitignore -w \"src/**/*.{js,ts,json,css,tsx,jsx}\" \"dev/**/*.{js,ts,json,css,tsx,jsx}\"",
     "lint": "concurrently bun:lint:*",
