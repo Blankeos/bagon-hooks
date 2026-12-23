@@ -15,7 +15,12 @@ A collection of zero-dependency hooks for SolidJS forked directly from Mantine H
 
 ## Quick start
 
-Install it:
+Pick the version for your Solid version:
+
+| Solid                                     | Install           |
+| ----------------------------------------- | ----------------- |
+| Solid 2 (`solid-js` 2 and `@solidjs/web`) | `bagon-hooks`     |
+| Solid 1                                   | `bagon-hooks@0.0` |
 
 ```bash
 npm i bagon-hooks
@@ -40,11 +45,41 @@ We want to achieve as 1:1 as possible with Mantine's original hooks. So you can 
 3. Refer to [Mantine](https://mantine.dev/hooks/use-click-outside/)'s original docs for deeper examples and usecases.
 4. Refer to [Bagon Hooks](https://bagon-hooks.pages.dev/)'s docs for actual SolidJS examples.
 
+## Moving from Solid 1
+
+The hooks keep their names, options and return values. Two things change with Solid 2:
+
+1. **A value you just set shows up after the current tick.** Inside the same event handler, call `flush()` before you read it.
+
+   ```tsx
+   import { flush } from 'solid-js';
+
+   const [count, { increment }] = useCounter(0);
+
+   function onClick() {
+     increment();
+     flush();
+     console.log(count()); // the new value
+   }
+   ```
+
+2. **The setters of `useLocalStorageStore` and `useSessionStorageStore` take a function**, like Solid 2's own `createStore`. Change the draft, or return a new object to replace it all. There are no path arguments anymore.
+
+   ```tsx
+   const [user, setUser] = useLocalStorageStore({ key: 'user', defaultValue: { name: 'Ann' } });
+
+   setUser((draft) => {
+     draft.name = 'Bo';
+   });
+   ```
+
+`useViewportSize`, `useWindowScroll` and `useTextSelection` now start with the value the server has (`0` or `null`) and get the real one right after mount.
+
 ## Features
 
 - 🌳 Tree-shakable
 - 🖌️ TypeScript support
-- 🔵 For SolidJS
+- 🔵 For SolidJS 2
 - 📦 Zero-dependencies (except Solid)
 
 ## Roadmap
@@ -94,7 +129,7 @@ Based on the [@mantine/hooks](https://github.com/mantinedev/mantine/tree/master/
 - [x] use-intersection (Added, but note that there is [`createIntersectionObserver`](https://primitives.solidjs.community/package/intersection-observer/) in the official solid-primitives as well)
 - [x] use-interval
 - [x] ~~use-is-first-render~~ (Every component function in SolidJS runs only once! Every component is first render only 🙂)
-- [x] ~~use-isomorphic-effect~~ (Solid's [`createEffect`](https://docs.solidjs.com/reference/basic-reactivity/create-effect) is technically already isomorphic because it doesn't error on SSR. Also, it also only runs on client-side.)
+- [x] ~~use-isomorphic-effect~~ (The second function of Solid's `createEffect` only runs in the browser, so it's already isomorphic.)
 - [x] use-list-state
 - [x] use-local-storage (✨ `key` may be an accessor — re-reads or resets to default when it changes)
 - [x] use-local-storage-store (✨ Improved, more similar to 'createStore' API).
@@ -126,7 +161,7 @@ Based on the [@mantine/hooks](https://github.com/mantinedev/mantine/tree/master/
 - [x] use-selection
 - [x] use-session-storage
 - [x] use-session-storage-store (✨ Improved, more similar to 'createStore' API).
-- [x] ~~use-set-state~~ (Not needed — use createStore from solid-js/store)
+- [x] ~~use-set-state~~ (Not needed — use createStore from solid-js)
 - [x] use-set
 - [x] ~~use-shallow-effect~~ (Not needed — Solid effects track precisely; no shallow-compare deps)
 - [x] use-splitter
@@ -154,7 +189,7 @@ Based on the [@mantine/hooks](https://github.com/mantinedev/mantine/tree/master/
 
 - [x] Docs Website (Powered by mdx + tailwind prose)
 - [x] Examples
-- [ ] Tests?
+- [x] Tests
 
 ## Contributing
 
