@@ -74,7 +74,12 @@ export function createStorage<T>(type: StorageType, hookName: string) {
     onMount(() => {
       // 1. Storage Event
       const storageListener = (event: StorageEvent) => {
-        if (event.storageArea === window[type] && event.key === getKey()) {
+        if (event.storageArea !== window[type]) return;
+
+        // `key` is null when the whole storage was cleared
+        if (event.key === null) {
+          setValue(() => defaultValue as T);
+        } else if (event.key === getKey()) {
           setValue(deserialize(event.newValue ?? undefined) as any);
         }
       };

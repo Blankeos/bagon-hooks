@@ -42,6 +42,17 @@ export function useFetch<T>(
     abort();
     const requestController = new AbortController();
     controller = requestController;
+
+    // Aborting the caller's own signal aborts the request too
+    const callerSignal = options.signal;
+    const abortFromCaller = () => requestController.abort(callerSignal?.reason);
+
+    if (callerSignal?.aborted) {
+      abortFromCaller();
+    } else {
+      callerSignal?.addEventListener('abort', abortFromCaller);
+    }
+
     setLoading(true);
 
     return fetch(currentUrl, { ...options, signal: requestController.signal })
@@ -68,7 +79,8 @@ export function useFetch<T>(
           }
         }
         return err;
-      });
+      })
+      .finally(() => callerSignal?.removeEventListener('abort', abortFromCaller));
   };
 
   createEffect(() => {

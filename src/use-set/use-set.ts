@@ -64,14 +64,27 @@ export function useSet<T>(values?: Iterable<T>): UseSetReturn<T> {
   };
 
   const intersection = <U>(other: ReadonlySetLike<U>): Set<T & U> => {
+    const current = set();
+    const { size, has: otherHas, keys } = other;
     const result = new Set<T & U>();
-    const otherSet = readonlySetLikeToSet(other);
 
-    set().forEach((item) => {
-      if (otherSet.has(item as never)) {
-        result.add(item as T & U);
+    // Iterate the smaller operand, like the native `Set.prototype.intersection`
+    if (current.size <= size) {
+      current.forEach((item) => {
+        if (otherHas.call(other, item as T & U)) {
+          result.add(item as T & U);
+        }
+      });
+    } else {
+      const iterator = keys.call(other);
+      const next = iterator.next.bind(iterator);
+      for (let step = next(); !step.done; step = next()) {
+        const item = step.value as T & U;
+        if (current.has(item)) {
+          result.add(item);
+        }
       }
-    });
+    }
 
     return result;
   };
