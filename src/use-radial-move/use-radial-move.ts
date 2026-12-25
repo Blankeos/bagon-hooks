@@ -28,8 +28,8 @@ function getDigitsAfterDot(value: number) {
 
 export function normalizeRadialValue(degree: number, step: number) {
   const clamped = clamp(degree, 0, 360);
-  const normalized = Math.round(clamped / step) * step;
-  return toFixed(normalized >= 360 ? 0 : normalized, getDigitsAfterDot(step));
+  const rounded = toFixed(Math.round(clamped / step) * step, getDigitsAfterDot(step));
+  return rounded >= 360 || 360 - clamped <= Math.abs(clamped - rounded) ? 0 : rounded;
 }
 
 export interface UseRadialMoveOptions {

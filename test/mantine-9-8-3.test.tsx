@@ -74,7 +74,7 @@ describe('Mantine 9.8.2 drift', () => {
     expect(normalizeRadialValue(16, 10)).toBe(20);
     expect(normalizeRadialValue(0.4, 1)).toBe(0);
     expect(normalizeRadialValue(0.6, 1)).toBe(1);
-    expect(normalizeRadialValue(360, 7)).toBe(357);
+    expect(normalizeRadialValue(360, 7)).toBe(0); // 9.9.0: 360 is the nearest step on the circle
     expect(normalizeRadialValue(360, 11)).toBe(0);
     expect(normalizeRadialValue(360, 100)).toBe(0);
     for (let step = 1; step <= 180; step += 1) {

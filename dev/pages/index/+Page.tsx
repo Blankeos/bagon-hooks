@@ -12,6 +12,7 @@ import { UseClickOutsideExample } from 'dev/components/examples/use-click-outsid
 import { UseClipboardExample } from 'dev/components/examples/use-clipboard/use-clipboard.example';
 import { UseCollapseExample } from 'dev/components/examples/use-collapse/use-collapse.example';
 import { UseColorSchemeExample } from 'dev/components/examples/use-color-scheme/use-color-scheme.example';
+import { UseCountdownExample } from 'dev/components/examples/use-countdown/use-countdown.example';
 import { UseCounterExample } from 'dev/components/examples/use-counter/use-counter.example';
 import { UseDebouncedCallbackExample } from 'dev/components/examples/use-debounced-callback/use-debounced-callback.example';
 import { UseDebouncedSignalExample } from 'dev/components/examples/use-debounced-signal/use-debounced-signal.example';
@@ -82,6 +83,7 @@ import { UseTextSelectionExample } from 'dev/components/examples/use-text-select
 import { UseThrottledCallbackExample } from 'dev/components/examples/use-throttled-callback/use-throttled-callback.example';
 import { UseThrottledStateExample } from 'dev/components/examples/use-throttled-state/use-throttled-state.example';
 import { UseThrottledValueExample } from 'dev/components/examples/use-throttled-value/use-throttled-value.example';
+import { UseTiltExample } from 'dev/components/examples/use-tilt/use-tilt.example';
 import { UseTimeoutExample } from 'dev/components/examples/use-timeout/use-timeout.example';
 import { UseToggleExample } from 'dev/components/examples/use-toggle/use-toggle.example';
 import { UseUncontrolledExample } from 'dev/components/examples/use-uncontrolled/use-uncontrolled.example';
@@ -126,6 +128,10 @@ export default function HomePage() {
     {
       title: 'useColorScheme',
       example: <UseColorSchemeExample />,
+    },
+    {
+      title: 'useCountdown',
+      example: <UseCountdownExample />,
     },
     {
       title: 'useCounter',
@@ -406,6 +412,10 @@ export default function HomePage() {
     {
       title: 'useThrottledValue',
       example: <UseThrottledValueExample />,
+    },
+    {
+      title: 'useTilt',
+      example: <UseTiltExample />,
     },
     {
       title: 'useTimeout',

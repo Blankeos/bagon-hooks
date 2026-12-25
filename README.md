@@ -61,6 +61,7 @@ Based on the [@mantine/hooks](https://github.com/mantinedev/mantine/tree/master/
 - [x] use-collapse
 - [x] use-horizontal-collapse
 - [x] use-color-scheme
+- [x] use-countdown
 - [x] use-counter
 - [x] use-debounced-callback (full Mantine API: `number | { delay, flushOnUnmount, leading, maxWait }`, returns fn with `flush` / `cancel` / `isPending`)
 - [x] ~~use-debounced-state~~ use-debounced-signal
@@ -134,6 +135,7 @@ Based on the [@mantine/hooks](https://github.com/mantinedev/mantine/tree/master/
 - [x] use-throttled-callback
 - [x] use-throttled-state
 - [x] use-throttled-value
+- [x] use-tilt
 - [x] use-timeout
 - [x] use-toggle
 - [x] use-uncontrolled

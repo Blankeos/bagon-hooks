@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { createRoot } from 'solid-js'
-import { useClipboard, useFocusWithin, useScrollDirection, useSplitter } from '../src'
+import { useClipboard, useCountdown, useFocusWithin, useScrollDirection, useSplitter, useTilt } from '../src'
 
 describe('server.test.tsx', () => {
   it('Placeholder test in server', () => {
@@ -19,6 +19,8 @@ describe('server.test.tsx', () => {
         useFocusWithin()
         useScrollDirection()
         useSplitter({ panels: [{ defaultSize: 50 }, { defaultSize: 50 }] })
+        useCountdown({ targetDate: Date.now() + 5000 })
+        useTilt({ trackWindow: true })
         dispose()
       }),
     ).not.toThrow()

@@ -34,7 +34,8 @@ Legend: **≈** near-literal · **Δ** translation delta · **✨** intentional 
 | `use-mask` | refs + callbacks | `{ current }` boxes + signals | ≈ 9.7.5: non-string `e.key` guard, `transform` on initial value, own-value re-apply from raw, `#` token `[+\-0-9]` |
 | `use-focus-within` | callback ref + `useIsomorphicEffect` deferred detach | callback ref + ref-scoped `onCleanup` (Solid never calls refs with `null`) | Δ 9.8.3: seeds `focused` from live focus (shadow/slot aware) on attach; detach (`ref(null)` or owner disposal) unbinds + resets `focused` silently |
 | `use-splitter` | ref callback re-keyed by `${index}-${disabled}` | per-index ref + `handleDisabled` map read at event time; spread re-binds ref so removal = deferred `!isConnected` | Δ 9.8.2 per-handle `disabled` (`aria-disabled`, `tabIndex -1`, `data-index`/`data-disabled`), disabling/removing the dragged handle ends the drag; returns Solid `onDblClick` (was a dead `onDoubleClick`) |
-| `use-radial-move` | ref callback + refs | ref callback + `let` latest options | ≈ 9.8.2 `normalizeRadialValue` rounds to the nearest step (360 wraps to 0) |
+| `use-radial-move` | ref callback + refs | ref callback + `let` latest options | ≈ 9.8.2 `normalizeRadialValue` rounds to the nearest step (360 wraps to 0); 9.9.0 rounds to 0 when 360 is the nearest step on the circle (e.g. `359, 7` → 0). 9.9.0 `useCallbackRef`/`stepRef` refactor not needed (options already read at event time) |
+| `use-tilt` | state + ref callback re-keyed by `[trackWindow, resetOnLeave]` | signal ref + `createEffect` rebinding; `roll`/`tilt`/`source` accessors | Δ 9.9.0; `trackWindow`/`resetOnLeave` accept accessors (changing them rebinds listeners); adjust fns read lazily |
 | `use-active-element` | state + effect with deps | signal + `createEffect`/`onCleanup`; options read inside the effect | ≈ 9.8.0, returns accessor |
 | `use-browser-language` | state + `languagechange` effect | shared signal helper + effect; also `usePreferredLanguages` | ≈ 9.8.0, returns accessors |
 | `use-9.8.1 drift` | — | `use-hotkeys` key-code normalisation (`/^Key/i`) and `use-scroller` observes the first child; `use-disclosure` (StrictMode double-fire) and `use-resize-observer` `box` (already contentRect-only) not applicable | ≈ 9.8.1 |
@@ -55,6 +56,7 @@ Legend: **≈** near-literal · **Δ** translation delta · **✨** intentional 
 
 | Hook | Notes |
 | --- | --- |
+| `use-countdown` | Δ 9.9.0; `count`/`formatted`/`running` accessors; `targetDate`/`countStart`/`interval` accept accessors; `useDidUpdate([targetTime])` → `createMemo(..., { equals: Object.is })` + `on(..., { defer: true })` so a new `Date` for the same time (or `NaN` again) doesn't re-fire; layout-effect init → `onMount`; React `Activity` tests not applicable |
 | `use-timeout` / `use-interval` | `let` handle + start/clear; `use-timeout` nulls the handle before invoking and spreads `start(...args)` (9.7.5) |
 | `use-debounced-value` | effect → delayed signal |
 | `use-debounced-callback` | Δ full Mantine 9.7.5 port (`number \| { delay, flushOnUnmount, leading, maxWait }`, `.flush` / `.cancel` / `.isPending`); options are read once (not reactive) — breaking vs bagon ≤0.0.8 only in that the returned fn gained methods |
