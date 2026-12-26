@@ -19,8 +19,12 @@ interface ActiveTrap {
 /** Traps that are currently active, used to let the innermost nested trap handle Tab */
 const activeTraps = new Set<ActiveTrap>();
 
+function getActiveElement(node: HTMLElement) {
+  return (node.getRootNode() as unknown as DocumentOrShadowRoot).activeElement;
+}
+
 function hasNestedActiveTrap(trap: ActiveTrap, node: HTMLElement) {
-  const activeElement = (node.getRootNode() as unknown as DocumentOrShadowRoot).activeElement;
+  const activeElement = getActiveElement(node);
   if (!activeElement) {
     return false;
   }
@@ -41,7 +45,10 @@ function hasNestedActiveTrap(trap: ActiveTrap, node: HTMLElement) {
 }
 
 function focusNode(node: HTMLElement) {
-  let focusElement: HTMLElement | null = node.querySelector('[data-autofocus]');
+  let focusElement: HTMLElement | null =
+    node.hasAttribute('data-autofocus') && focusable(node)
+      ? node
+      : node.querySelector('[data-autofocus]');
 
   if (!focusElement) {
     const children = Array.from<HTMLElement>(node.querySelectorAll(FOCUS_SELECTOR));
@@ -85,9 +92,14 @@ export function useFocusTrap(
       return;
     }
 
+    const focusAtActivation = getActiveElement(focusTarget);
     const focusTimeout = window.setTimeout(() => {
       if (focusTarget.isConnected) {
-        focusNode(focusTarget);
+        // Keep focus that already moved inside the trap since activation (e.g. the user pressed Tab)
+        const activeElement = getActiveElement(focusTarget);
+        if (activeElement === focusAtActivation || !focusTarget.contains(activeElement)) {
+          focusNode(focusTarget);
+        }
       } else if (isDev()) {
         console.warn('[bagon-hooks/use-focus-trap] Ref node is not part of the dom', focusTarget);
       }

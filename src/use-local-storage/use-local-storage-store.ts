@@ -93,9 +93,17 @@ export function createStorageStore<T extends Object>(type: StorageType, hookName
 
     // (Replaced useWindowEvent with this)
     onSettled(() => {
+      // Editing the store also edits `defaultValue`, so keep a serialized copy to reset to
+      const initialDefault = defaultValue === undefined ? undefined : serialize(defaultValue);
+
       // 1. Storage Event
       const storageListener = (event: StorageEvent) => {
-        if (event.storageArea === window[type] && event.key === getKey()) {
+        if (event.storageArea !== window[type]) return;
+
+        // `key` is null when the whole storage was cleared
+        if (event.key === null) {
+          replaceValue(initialDefault === undefined ? undefined : deserialize(initialDefault));
+        } else if (event.key === getKey()) {
           replaceValue(deserialize(event.newValue ?? undefined));
         }
       };

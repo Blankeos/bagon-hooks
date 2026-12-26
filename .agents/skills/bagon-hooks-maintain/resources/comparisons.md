@@ -41,6 +41,7 @@ Legend: **≈** near-literal · **Δ** translation delta · **✨** intentional 
 | `use-active-element` | state + effect with deps | signal + effect; options read in its compute | ≈ 9.8.0, returns accessor |
 | `use-browser-language` | state + `languagechange` effect | shared signal helper + effect; also `usePreferredLanguages` | ≈ 9.8.0, returns accessors |
 | `use-9.8.1 drift` | — | `use-hotkeys` key-code normalisation (`/^Key/i`) and `use-scroller` observes the first child; `use-disclosure` (StrictMode double-fire) and `use-resize-observer` `box` (already contentRect-only) not applicable | ≈ 9.8.1 |
+| `use-9.9.2 drift` | — | `use-floating-window`: options are read at event time so changing them keeps the drag, the drag effect depends on one memo (the element, or `null` while disabled), detach seen by `watchRemoval`, no `batch` around the drag start (Solid 2 writes already wait), ✨ `strategy` kept; `use-focus-trap` keeps focus moved inside before the initial focus and honours `data-autofocus` on the trap; `use-mask` `replaceRange` + optional literals; `use-splitter` per-pane collapse memory; `use-fetch` caller `signal`; `use-set` intersection order; storage hooks reset on `clear()` (✨ store variant resets to a serialized copy, since the store mutates `defaultValue`) | Δ 9.9.2 |
 
 ## State helpers
 
@@ -92,7 +93,7 @@ Legend: **≈** near-literal · **Δ** translation delta · **✨** intentional 
 
 ## Upstream fixes that don't apply (React-only)
 
-Hooks run once in Solid and options are read once, so re-render / stale-closure / ref-identity fixes have nothing to fix. 9.8.2–9.8.3: `use-intersection` inline `threshold` array, `use-mutation-observer` inline callback/options, `use-move` current callbacks, `use-fetch` current options, `use-idle` `events` change, `use-queue` `limit` change, `use-timeout` `delay` change, `use-local-storage` codec identity, `use-validated-state` function values (`createValueSignal` wraps them, since Solid 2's `createSignal(fn)` calls `fn`), `use-file-dialog` SSR `FileList` (already guarded), `shallowEqual` (not in bagon).
+Hooks run once in Solid and options are read once, so re-render / stale-closure / ref-identity fixes have nothing to fix. 9.8.2–9.8.3: `use-intersection` inline `threshold` array, `use-mutation-observer` inline callback/options, `use-move` current callbacks, `use-fetch` current options, `use-idle` `events` change, `use-queue` `limit` change, `use-timeout` `delay` change, `use-local-storage` codec identity, `use-validated-state` function values (`createValueSignal` wraps them, since Solid 2's `createSignal(fn)` calls `fn`), `use-file-dialog` SSR `FileList` (already guarded), `shallowEqual` (not in bagon). 9.9.2: `use-debounced-value` / `use-throttled-value` / `use-debounced-state` function values (same reason as `use-validated-state`), `use-debounced-value` StrictMode first update, `use-id` extra render with a static id.
 
 ## Omitted
 
