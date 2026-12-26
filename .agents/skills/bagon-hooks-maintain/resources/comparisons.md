@@ -58,7 +58,7 @@ Legend: **≈** near-literal · **Δ** translation delta · **✨** intentional 
 
 | Hook | Notes |
 | --- | --- |
-| `use-countdown` | Δ 9.9.0; `count`/`formatted`/`running` accessors; `targetDate`/`countStart`/`interval` accept accessors; `useDidUpdate([targetTime])` → `createMemo(..., { equals: Object.is })` + effect `{ defer: true }` so a new `Date` for the same time (or `NaN` again) doesn't re-fire; layout-effect init → `onSettled`; running state is a plain variable, so `onTick` may stop or dispose it; React `Activity` tests not applicable |
+| `use-countdown` | Δ 9.9.0; `count`/`formatted`/`running` accessors; `targetDate`/`countStart`/`interval` accept accessors; `useDidUpdate([targetTime])` → `createMemo(..., { equals: Object.is })` + effect `{ defer: true }` so a new `Date` for the same time (or `NaN` again) doesn't re-fire; layout-effect init → `onSettled`; running state is a plain variable, so `onTick` may stop or dispose it; React `Activity` tests not applicable. On purpose different from Mantine (still so in 9.9.2): a late tick never rounds to 0, so `onComplete` can't fire before the end; keep this when syncing |
 | `use-timeout` / `use-interval` | `let` handle + start/clear; `use-timeout` nulls the handle before invoking and spreads `start(...args)` (9.7.5) |
 | `use-debounced-value` | effect → delayed signal |
 | `use-debounced-callback` | Δ full Mantine 9.7.5 port (`number \| { delay, flushOnUnmount, leading, maxWait }`, `.flush` / `.cancel` / `.isPending`); options are read once (not reactive) — breaking vs bagon ≤0.0.8 only in that the returned fn gained methods |
