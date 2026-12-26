@@ -530,6 +530,52 @@ describe('Mantine 9.9.0: use-countdown', () => {
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
+  // Different from Mantine, which rounds the last late tick to 0 and completes early
+  it.each([
+    { mode: 'targetDate', options: () => ({ targetDate: Date.now() + 5000 }), last: 1000 },
+    { mode: 'countStart', options: () => ({ countStart: 4800, autoStart: true }), last: 800 },
+  ])('does not complete before the end when a tick is late ($mode)', ({ options, last }) => {
+    const onTick = vi.fn();
+    const onComplete = vi.fn();
+    const hook = mount({ ...options(), interval: 1000, onTick, onComplete });
+    vi.advanceTimersByTime(3000);
+    onTick.mockClear();
+
+    // The tick for 4000 only runs at 4600
+    const fakeNow = Date.now.bind(Date);
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => fakeNow() + 600);
+    vi.advanceTimersByTime(1000);
+    expect(hook.count()).toBe(last);
+    expect(hook.running()).toBe(true);
+    expect(onComplete).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(last === 1000 ? 399 : 199);
+    expect(onComplete).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(hook.count()).toBe(0);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(onTick.mock.calls.map(([count]) => count)).toEqual([last, 0]);
+    clock.mockRestore();
+  });
+
+  it('waits for the end without repeating a tick when the last timer fires early', () => {
+    const onTick = vi.fn();
+    const onComplete = vi.fn();
+    mount({ targetDate: Date.now() + 2000, interval: 1000, onTick, onComplete });
+    vi.advanceTimersByTime(1000);
+
+    // The clock runs 1 ms behind the timer
+    const fakeNow = Date.now.bind(Date);
+    vi.spyOn(Date, 'now').mockImplementation(() => fakeNow() - 1);
+    vi.advanceTimersByTime(1000);
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(onTick.mock.calls.map(([count]) => count)).toEqual([1000]);
+
+    vi.advanceTimersByTime(1);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(onTick.mock.calls.map(([count]) => count)).toEqual([1000, 0]);
+  });
+
   it('clamps the last tick to the end of the countdown', () => {
     const onTick = vi.fn();
     const onComplete = vi.fn();
