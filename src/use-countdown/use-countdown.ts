@@ -114,7 +114,8 @@ function getGridRemaining({ now, end, startedAt, interval, alignToEnd }: TickGri
 
   const gridOrigin = alignToEnd ? end : startedAt;
   const gridNow = gridOrigin + Math.round((now - gridOrigin) / interval) * interval;
-  return Math.max(0, end - gridNow);
+  // A late tick can round up to the end, but there is still time left: stay one step before it
+  return end - (gridNow >= end ? gridNow - interval : gridNow);
 }
 
 function getTargetTime(targetDate: Date | number | string): number {
@@ -276,6 +277,12 @@ export function useCountdown(options: UseCountdownOptions = {}): UseCountdownRet
       }
 
       const remaining = getGridRemaining(getGridInput());
+      if (remaining === untrack(count)) {
+        // The timer fired a moment early, this value is already reported
+        scheduleAfter(remaining);
+        return;
+      }
+
       setCount(remaining);
       options.onTick?.(remaining);
 
