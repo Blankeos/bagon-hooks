@@ -1,4 +1,4 @@
-import { createRoot, createSignal, For, onMount, Show, type JSX } from 'solid-js';
+import { createEffect, createRoot, createSignal, For, onMount, Show, type JSX } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { render as solidRender } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -478,6 +478,54 @@ describe('use-floating-window', () => {
     mouse(document, 'mouseup');
     expect(onPositionChange).not.toHaveBeenCalled();
     expect(onDragEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['disable', 'isDragging'],
+    ['detach', 'isDragging'],
+    ['unmount', 'isDragging'],
+    ['disable', 'onDragStart'],
+    ['unmount', 'onDragStart'],
+  ])('releases the page on %s from %s as the drag starts', async (action, source) => {
+    document.body.style.userSelect = 'text';
+    const calls: string[] = [];
+    const onPositionChange = vi.fn();
+    const stop = () => {
+      if (action === 'unmount') dispose();
+      else if (action === 'disable') setOptions('enabled', false);
+      else setOptions('visible', false);
+    };
+    const { setOptions, dispose, state } = mount({
+      onPositionChange,
+      onDragStart: () => {
+        calls.push('start');
+        if (source === 'onDragStart') stop();
+      },
+      onDragEnd: () => calls.push('end'),
+    });
+    run(() =>
+      createEffect(() => {
+        if (state.isDragging() && source === 'isDragging') stop();
+      }),
+    );
+
+    mouse(screen.getByTestId('window'), 'mousedown');
+    await settle();
+
+    expect(state.isDragging()).toBe(false);
+    expect(document.body.style.userSelect).toBe('text');
+    mouse(document, 'mousemove', { clientX: 120 });
+    mouse(document, 'mouseup');
+    expect(onPositionChange).not.toHaveBeenCalled();
+    expect(calls).toEqual(['start', 'end']);
+
+    // The next drag must lock and release selection again
+    mount();
+    const windows = document.querySelectorAll('[data-testid="window"]');
+    mouse(windows[windows.length - 1]!, 'mousedown');
+    expect(document.body.style.userSelect).toBe('none');
+    mouse(document, 'mouseup');
+    expect(document.body.style.userSelect).toBe('text');
   });
 
   it('positions and drags an element that is shown again', async () => {

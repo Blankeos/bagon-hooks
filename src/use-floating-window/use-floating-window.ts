@@ -1,5 +1,6 @@
 import {
   Accessor,
+  batch,
   createEffect,
   createMemo,
   createSignal,
@@ -169,7 +170,6 @@ export function useFloatingWindow<T extends HTMLElement = HTMLDivElement>(
 
       drag = new AbortController();
       const { signal } = drag;
-      setIsDragging(true);
       lockSelection(signal);
 
       const origin = getOriginPoint(el);
@@ -183,7 +183,12 @@ export function useFloatingWindow<T extends HTMLElement = HTMLDivElement>(
       document.addEventListener('touchmove', onMove, { signal, passive: false });
       document.addEventListener('touchend', onEnd, { signal });
       document.addEventListener('touchcancel', onEnd, { signal });
-      options.onDragStart?.();
+
+      // Publish last: reacting to the start by disabling or unmounting ends the drag right here
+      batch(() => {
+        setIsDragging(true);
+        options.onDragStart?.();
+      });
     };
 
     const onMove = (e: MouseEvent | TouchEvent) => {
