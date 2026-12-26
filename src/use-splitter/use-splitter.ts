@@ -288,7 +288,8 @@ function encodeSize(
 }
 
 /** Encodes working pixel sizes back to raw sizes after a resize, keeping the unit each pane was
- * declared in. Panes whose working size did not change keep their original raw value. When fixed
+ * declared in. Unchanged panes keep their original raw value unless flexible weights need to be
+ * re-encoded together to retain their proportions in pixel mode. When fixed
  * panes overflow the container they render down-scaled, so their working sizes are scaled back up to
  * absolute sizes (preserving their declared sizes). If the resize instead hands space to a flexible
  * pane the overflow clears and the layout leaves the down-scaled regime: every pane is then encoded
@@ -306,19 +307,34 @@ function encodeWorkingSizes(
   const fixedScale = getFixedScale(baseRaw, pixelMode, containerPx, rootFontSize);
 
   let fixedWorkingSum = 0;
+  let flexWorkingSum = 0;
+  let flexChanged = false;
   nextWorking.forEach((value, i) => {
     if (isFixedSize(baseRaw[i])) {
       fixedWorkingSum += value;
+    } else if (pixelMode) {
+      flexWorkingSum += value > 1e-6 ? value : 0;
+      flexChanged ||= Math.abs(value - baseWorking[i]) > 1e-6;
     }
   });
   const overflowCleared = fixedScale < 1 && fixedWorkingSum < containerPx - 1e-6;
   const encodeScale = overflowCleared ? 1 : fixedScale;
+  const flexBasis = flexWorkingSum > 0 ? Math.min(containerPx, flexWorkingSum * 100) : containerPx;
 
-  return nextWorking.map((value, i) =>
-    overflowCleared || Math.abs(value - baseWorking[i]) > 1e-6
-      ? encodeSize(value, baseRaw[i], pixelMode, containerPx, rootFontSize, encodeScale)
-      : baseRaw[i]
-  );
+  return nextWorking.map((value, i) => {
+    const fixed = isFixedSize(baseRaw[i]);
+    if (!overflowCleared && (fixed || !flexChanged) && Math.abs(value - baseWorking[i]) <= 1e-6) {
+      return baseRaw[i];
+    }
+    return encodeSize(
+      !fixed && pixelMode && value <= 1e-6 ? 0 : value,
+      baseRaw[i],
+      pixelMode,
+      fixed ? containerPx : flexBasis,
+      rootFontSize,
+      encodeScale
+    );
+  });
 }
 
 function resolvePanel(
@@ -378,7 +394,6 @@ interface SplitterInternalState {
   pixelMode: boolean;
   startSizes: number[];
   startRaw: SplitterPaneSize[];
-  preCollapseSizes: SplitterPaneSize[];
 }
 
 function createInitialInternalState(): SplitterInternalState {
@@ -391,7 +406,6 @@ function createInitialInternalState(): SplitterInternalState {
     pixelMode: false,
     startSizes: [],
     startRaw: [],
-    preCollapseSizes: [],
   };
 }
 
@@ -468,7 +482,7 @@ function redistributeNearest(
 
     let taken = 0;
     for (let i = handleIndex + 1; i < result.length && taken < wantedGrow; i += 1) {
-      const canGive = result[i] - getMin(panels[i]);
+      const canGive = Math.max(0, result[i] - getMin(panels[i]));
       const take = Math.min(canGive, wantedGrow - taken);
       result[i] -= take;
       taken += take;
@@ -482,7 +496,7 @@ function redistributeNearest(
 
     let taken = 0;
     for (let i = handleIndex; i >= 0 && taken < wantedGrow; i -= 1) {
-      const canGive = result[i] - getMin(panels[i]);
+      const canGive = Math.max(0, result[i] - getMin(panels[i]));
       const take = Math.min(canGive, wantedGrow - taken);
       result[i] -= take;
       taken += take;
@@ -596,32 +610,42 @@ function applyConstraints(
 
   if (redistribute === 'nearest' || redistribute === 'equal') {
     const strategy = redistribute === 'nearest' ? redistributeNearest : redistributeEqual;
-    const result = strategy(sizes, panels, handleIndex, delta);
+    const donor = delta > 0 ? handleIndex + 1 : handleIndex;
+    const receiver = delta > 0 ? handleIndex : handleIndex + 1;
+    const panel = panels[donor];
+    const min = getMin(panels[receiver]);
+    const reopening =
+      sizes[receiver] === 0 && panels[receiver].collapsible && min > 0 && delta !== 0;
+    const movement = reopening ? Math.sign(delta) * Math.max(min, Math.abs(delta)) : delta;
+    const resize = (constraints: UseSplitterResolvedPanel[]) => {
+      const result = strategy(sizes, constraints, handleIndex, movement);
+      return reopening && result[receiver] < min - 1e-9 ? sizes : result;
+    };
 
-    const beforeIdx = handleIndex;
-    const afterIdx = handleIndex + 1;
-    const beforePanel = panels[beforeIdx];
-    const afterPanel = panels[afterIdx];
+    const combined = sizes[receiver] + sizes[donor];
+    const max = getMax(panels[receiver]);
+    if (panel.collapsible && sizes[donor] > 0 && combined <= max + 1e-9) {
+      const relaxed = [...panels];
+      relaxed[donor] = { ...panel, min: 0 };
+      const result = resize(relaxed);
+      const remaining = result[donor];
 
-    if (
-      beforePanel.collapsible &&
-      result[beforeIdx] < getCollapseThreshold(beforePanel) &&
-      result[beforeIdx] < sizes[beforeIdx]
-    ) {
-      const freed = result[beforeIdx];
-      result[afterIdx] += freed;
-      result[beforeIdx] = 0;
-    } else if (
-      afterPanel.collapsible &&
-      result[afterIdx] < getCollapseThreshold(afterPanel) &&
-      result[afterIdx] < sizes[afterIdx]
-    ) {
-      const freed = result[afterIdx];
-      result[beforeIdx] += freed;
-      result[afterIdx] = 0;
+      if (remaining < sizes[donor] && remaining < getCollapseThreshold(panel) - 1e-9) {
+        const collapsed = [...sizes];
+        collapsed[receiver] = Math.min(combined, max);
+        collapsed[donor] = 0;
+        const extra = Math.abs(movement) - sizes[donor];
+        return extra > 0
+          ? strategy(collapsed, panels, handleIndex, Math.sign(delta) * extra)
+          : collapsed;
+      }
+
+      if (remaining >= getMin(panel)) {
+        return result;
+      }
     }
 
-    return result;
+    return resize(panels);
   }
 
   const collapsed = checkCollapse(sizes, panels, handleIndex, delta);
@@ -681,7 +705,9 @@ export function useSplitter<T extends HTMLElement = any>(
     currentSizesRef.current = currentSizes();
   });
 
-  const preCollapseSizesRef = { current: defaultSizes as SplitterPaneSize[] };
+  const preCollapseSizesRef = {
+    current: [] as { raw: SplitterPaneSize[]; size: number; neighbor: number }[],
+  };
 
   const collapsed = createMemo(() => currentSizes().map((size) => sizeMagnitude(size) === 0));
 
@@ -702,74 +728,113 @@ export function useSplitter<T extends HTMLElement = any>(
       setCurrentSizes(newSizes);
     });
 
-  const collapsePanel = (
-    (panelIndex: number) => {
-      if (!panels[panelIndex]?.collapsible) {
-        return;
+  const collapsePanel = (panelIndex: number) => {
+    if (!panels[panelIndex]?.collapsible) {
+      return;
+    }
+    const raw = currentSizesRef.current;
+    if (sizeMagnitude(raw[panelIndex]) === 0) {
+      return;
+    }
+
+    const container = pixelMode ? containerSizeRef.current || measureContainer() : 0;
+    const rootFontSize = rootFontSizeRef.current;
+    const working = resolveWorkingSizes(raw, pixelMode, container, rootFontSize);
+
+    const neighbor = panelIndex === 0 ? 1 : panelIndex - 1;
+    preCollapseSizesRef.current[panelIndex] = { raw, size: working[panelIndex], neighbor };
+    const next = [...working];
+    next[panelIndex] = 0;
+    next[neighbor] += working[panelIndex];
+
+    const encoded = encodeWorkingSizes(next, working, raw, pixelMode, container, rootFontSize);
+    encoded[panelIndex] = encodeSize(0, raw[panelIndex], pixelMode, container, rootFontSize);
+    updateSizes(encoded);
+    onCollapseChange?.(panelIndex, true);
+  };
+
+  const emitCollapseTransitions = (
+    prev: SplitterPaneSize[],
+    next: SplitterPaneSize[],
+    working: number[],
+    resized: number[],
+    startRaw = prev
+  ) => {
+    const onChange = optionsRef.current.onCollapseChange;
+    for (let idx = 0; idx < next.length; idx += 1) {
+      const wasCollapsed = sizeMagnitude(prev[idx]) === 0;
+      const nowCollapsed = sizeMagnitude(next[idx]) === 0;
+      if (!wasCollapsed && nowCollapsed) {
+        const recipients = resized.flatMap((value, i) => (value > working[i] ? [i] : []));
+        if (recipients.length && sizeMagnitude(startRaw[idx]) > 0) {
+          const neighbor = recipients.length === 1 ? recipients[0] : idx === 0 ? 1 : idx - 1;
+          preCollapseSizesRef.current[idx] = { raw: startRaw, size: working[idx], neighbor };
+        }
+        onChange?.(idx, true);
+      } else if (wasCollapsed && !nowCollapsed) {
+        onChange?.(idx, false);
       }
-      const raw = currentSizesRef.current;
-      if (sizeMagnitude(raw[panelIndex]) === 0) {
-        return;
+    }
+  };
+
+  const expandPanel = (panelIndex: number) => {
+    if (!panels[panelIndex]?.collapsible) {
+      return;
+    }
+    const raw = currentSizesRef.current;
+    if (sizeMagnitude(raw[panelIndex]) !== 0) {
+      return;
+    }
+
+    const container = pixelMode ? containerSizeRef.current || measureContainer() : 0;
+    const rootFontSize = rootFontSizeRef.current;
+    const working = resolveWorkingSizes(raw, pixelMode, container, rootFontSize);
+
+    const preCollapse = preCollapseSizesRef.current[panelIndex];
+    const panel = resolvePanel(panels[panelIndex], pixelMode, container, rootFontSize);
+    const neighbor = preCollapse?.neighbor ?? (panelIndex === 0 ? 1 : panelIndex - 1);
+    const unused =
+      pixelMode && !isFixedSize(raw[panelIndex])
+        ? Math.max(0, container - working.reduce((sum, value) => sum + value, 0))
+        : 0;
+    let savedSize = panel.defaultSize;
+    if (preCollapse) {
+      if (isFixedSize(raw[panelIndex])) {
+        savedSize =
+          resolveSize(preCollapse.raw[panelIndex], pixelMode, container, rootFontSize) *
+          getFixedScale(raw, pixelMode, container, rootFontSize);
+      } else {
+        savedSize = resolveWorkingSizes(preCollapse.raw, pixelMode, container, rootFontSize)[
+          panelIndex
+        ];
+        if (pixelMode && isFixedSize(raw[neighbor]) && preCollapse.size > 0) {
+          savedSize = Math.min(savedSize, preCollapse.size + unused);
+        }
       }
-
-      const container = pixelMode ? containerSizeRef.current || measureContainer() : 0;
-      const rootFontSize = rootFontSizeRef.current;
-      const working = resolveWorkingSizes(raw, pixelMode, container, rootFontSize);
-
-      preCollapseSizesRef.current = [...raw];
-      const freedSize = working[panelIndex];
-      working[panelIndex] = 0;
-
-      const neighbor = panelIndex === 0 ? 1 : panelIndex - 1;
-      working[neighbor] += freedSize;
-
-      updateSizes(
-        working.map((value, i) => encodeSize(value, raw[i], pixelMode, container, rootFontSize))
-      );
-      onCollapseChange?.(panelIndex, true);
-    });
-
-  const expandPanel = (
-    (panelIndex: number) => {
-      if (!panels[panelIndex]?.collapsible) {
-        return;
+    }
+    const restoreSize = Math.min(
+      getMax(panel),
+      Math.max(getMin(panel), preCollapse?.size === 0 ? panel.defaultSize : savedSize)
+    );
+    const next = [...working];
+    next[panelIndex] = Math.min(unused, restoreSize);
+    for (const donor of new Set([neighbor, panelIndex - 1, panelIndex + 1])) {
+      if (panels[donor] && next[panelIndex] < restoreSize) {
+        const min = getMin(resolvePanel(panels[donor], pixelMode, container, rootFontSize));
+        const taken = Math.min(Math.max(0, next[donor] - min), restoreSize - next[panelIndex]);
+        next[panelIndex] += taken;
+        next[donor] -= taken;
       }
-      const raw = currentSizesRef.current;
-      if (sizeMagnitude(raw[panelIndex]) !== 0) {
-        return;
-      }
+    }
 
-      const container = pixelMode ? containerSizeRef.current || measureContainer() : 0;
-      const rootFontSize = rootFontSizeRef.current;
-      const working = resolveWorkingSizes(raw, pixelMode, container, rootFontSize);
+    if (next[panelIndex] <= 0 || next[panelIndex] < getMin(panel) - 1e-9) {
+      return;
+    }
 
-      const preCollapse = preCollapseSizesRef.current;
-      const restoreSource =
-        preCollapse[panelIndex] != null && sizeMagnitude(preCollapse[panelIndex]) !== 0
-          ? preCollapse[panelIndex]
-          : panels[panelIndex].defaultSize;
-      const restoreSize = resolveSize(restoreSource, pixelMode, container, rootFontSize);
-
-      const neighbor = panelIndex === 0 ? 1 : panelIndex - 1;
-      const neighborMin =
-        panels[neighbor].min != null
-          ? resolveSize(panels[neighbor].min!, pixelMode, container, rootFontSize)
-          : 0;
-      const available = Math.max(0, working[neighbor] - neighborMin);
-      const actualRestore = Math.min(restoreSize, available);
-
-      if (actualRestore <= 0) {
-        return;
-      }
-
-      working[panelIndex] = actualRestore;
-      working[neighbor] -= actualRestore;
-
-      updateSizes(
-        working.map((value, i) => encodeSize(value, raw[i], pixelMode, container, rootFontSize))
-      );
-      onCollapseChange?.(panelIndex, false);
-    });
+    const encoded = encodeWorkingSizes(next, working, raw, pixelMode, container, rootFontSize);
+    updateSizes(encoded);
+    emitCollapseTransitions(raw, encoded, working, next);
+  };
 
   const toggleCollapsePanel = (
     (panelIndex: number) => {
@@ -777,26 +842,6 @@ export function useSplitter<T extends HTMLElement = any>(
         expandPanel(panelIndex);
       } else {
         collapsePanel(panelIndex);
-      }
-    });
-
-  const emitCollapseTransitions = (
-    (
-      prev: SplitterPaneSize[],
-      next: number[],
-      indices: number[],
-      preCollapseSnapshot: SplitterPaneSize[]
-    ) => {
-      const onChange = optionsRef.current.onCollapseChange;
-      for (const idx of indices) {
-        const wasCollapsed = sizeMagnitude(prev[idx]) === 0;
-        const nowCollapsed = next[idx] === 0;
-        if (!wasCollapsed && nowCollapsed) {
-          preCollapseSizesRef.current = [...preCollapseSnapshot];
-          onChange?.(idx, true);
-        } else if (wasCollapsed && !nowCollapsed) {
-          onChange?.(idx, false);
-        }
       }
     });
 
@@ -829,8 +874,9 @@ export function useSplitter<T extends HTMLElement = any>(
         beforeIdx,
         targetBefore - working[beforeIdx]
       );
-      emitCollapseTransitions(raw, next, [beforeIdx, afterIdx], raw);
-      updateSizes(encodeWorkingSizes(next, working, raw, pixelMode, container, rootFontSize));
+      const encoded = encodeWorkingSizes(next, working, raw, pixelMode, container, rootFontSize);
+      emitCollapseTransitions(raw, encoded, working, next);
+      updateSizes(encoded);
     });
 
   const containerRefCallback: RefCallback<T | null> = ((node) => {
@@ -976,7 +1022,6 @@ export function useSplitter<T extends HTMLElement = any>(
             containerSizePx,
             rootFontSize
           );
-          s.preCollapseSizes = [...preCollapseSizesRef.current];
 
           setActiveHandle(handleIndex);
           document.body.style.userSelect = 'none';
@@ -1018,14 +1063,6 @@ export function useSplitter<T extends HTMLElement = any>(
             opts.redistribute
           );
 
-          const prevSizes = currentSizesRef.current;
-          emitCollapseTransitions(
-            prevSizes,
-            newSizes,
-            [s.handleIndex, s.handleIndex + 1],
-            s.startRaw
-          );
-
           const encoded = encodeWorkingSizes(
             newSizes,
             s.startSizes,
@@ -1033,6 +1070,13 @@ export function useSplitter<T extends HTMLElement = any>(
             s.pixelMode,
             s.containerSize,
             s.rootFontSize
+          );
+          emitCollapseTransitions(
+            currentSizesRef.current,
+            encoded,
+            s.startSizes,
+            newSizes,
+            s.startRaw
           );
           currentSizesRef.current = encoded;
           setCurrentSizes(encoded);
@@ -1194,17 +1238,17 @@ export function useSplitter<T extends HTMLElement = any>(
 
           if (delta !== 0) {
             const newSizes = applyConstraints(liveWorking, livePanels, index, delta, redistribute);
-            emitCollapseTransitions(currentSizes(), newSizes, [index, index + 1], currentSizes());
-            updateSizes(
-              encodeWorkingSizes(
-                newSizes,
-                liveWorking,
-                currentSizes(),
-                pixelMode,
-                container,
-                liveRootFontSize
-              )
+            const raw = currentSizes();
+            const encoded = encodeWorkingSizes(
+              newSizes,
+              liveWorking,
+              raw,
+              pixelMode,
+              container,
+              liveRootFontSize
             );
+            emitCollapseTransitions(raw, encoded, liveWorking, newSizes);
+            updateSizes(encoded);
           }
         },
         onDblClick: () => {

@@ -1,9 +1,38 @@
-import { Accessor, createEffect, createSignal, onCleanup } from 'solid-js';
+import {
+  Accessor,
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  getOwner,
+  onCleanup,
+  untrack,
+} from 'solid-js';
 
-function useLatestRef<T>(value: T) {
-  const ref = { current: value };
-  ref.current = value;
-  return ref;
+let activeDrags = 0;
+let restoreSelection: () => void;
+
+/** Disables text selection until every ongoing drag ends, then restores the previous styles */
+function lockSelection(signal: AbortSignal) {
+  if (activeDrags === 0) {
+    const { style } = document.body;
+    const { userSelect, webkitUserSelect } = style;
+    const priority = style.getPropertyPriority('user-select');
+    restoreSelection = () => {
+      style.webkitUserSelect = webkitUserSelect;
+      style.setProperty('user-select', userSelect, priority);
+    };
+    style.userSelect = 'none';
+    style.webkitUserSelect = 'none';
+  }
+
+  activeDrags += 1;
+  signal.addEventListener('abort', () => {
+    activeDrags -= 1;
+    if (activeDrags === 0) {
+      restoreSelection();
+    }
+  });
 }
 
 interface FloatingWindowPositionConfig {
@@ -82,176 +111,130 @@ export function useFloatingWindow<T extends HTMLElement = HTMLDivElement>(
   const [element, setElement] = createSignal<T | null>(null);
   const [isDragging, setIsDragging] = createSignal(false);
 
-  const ref = { current: null as T | null };
-  const offset = { current: { x: 0, y: 0 } };
-  const pos = { current: { x: 0, y: 0 } };
-  const isDraggingRef = { current: false };
-  const initialized = { current: false };
+  let pos = { x: 0, y: 0 };
+  let initializedElement: T | null = null;
 
-  const enabledRef = useLatestRef(options.enabled);
-  const onPositionChangeRef = useLatestRef(options.onPositionChange);
-  const onDragStartRef = useLatestRef(options.onDragStart);
-  const onDragEndRef = useLatestRef(options.onDragEnd);
-
-  // Keep latest options in refs for event handlers
-  enabledRef.current = options.enabled;
-  onPositionChangeRef.current = options.onPositionChange;
-  onDragStartRef.current = options.onDragStart;
-  onDragEndRef.current = options.onDragEnd;
-  const optionsRef = useLatestRef(options);
-  optionsRef.current = options;
-
-  const setDragging = (value: boolean) => {
-    setIsDragging(value);
-    isDraggingRef.current = value;
-  };
+  const enabled = createMemo(() => options.enabled !== false);
 
   const assignRef = (node: T | null) => {
-    if (node) {
-      ref.current = node;
-      setElement(() => node);
-    } else {
-      ref.current = null;
-      setElement(null);
+    setElement(() => node);
+
+    // Solid never calls refs with `null`: detach once the node was actually removed
+    // (a reactive spread re-binds the same, still-connected node)
+    if (node && getOwner()) {
+      onCleanup(() => {
+        queueMicrotask(() => {
+          if (!node.isConnected) {
+            setElement(current => (current === node ? null : current));
+          }
+        });
+      });
     }
   };
 
+  // Applies the initial position once per element; later option changes keep the current position
   createEffect(() => {
     const el = element();
-    void options.constrainOffset;
-    void options.initialPosition?.top;
-    void options.initialPosition?.left;
-    void options.initialPosition?.right;
-    void options.initialPosition?.bottom;
-    void options.constrainToViewport;
-    void options.strategy;
-
-    if (!initialized.current && el) {
-      initialized.current = true;
-      const strategy = optionsRef.current.strategy ?? 'fixed';
-      el.style.position = strategy;
-      pos.current = calculateInitialPosition(el, optionsRef.current);
-      el.style.left = `${pos.current.x}px`;
-      el.style.top = `${pos.current.y}px`;
+    if (el && el !== initializedElement) {
+      untrack(() => {
+        el.style.position = options.strategy ?? 'fixed';
+        pos = calculateInitialPosition(el, options);
+      });
+      el.style.left = `${pos.x}px`;
+      el.style.top = `${pos.y}px`;
       el.style.right = 'unset';
       el.style.bottom = 'unset';
     }
+    initializedElement = el;
   });
 
+  // Options are read when events fire, so changing them does not interrupt a drag
   createEffect(() => {
     const el = element();
-    optionsRef.current = options;
-    // Track option deps
-    void options.constrainToViewport;
-    void options.constrainOffset;
-    void options.dragHandleSelector;
-    void options.excludeDragHandleSelector;
-    void options.axis;
-    void options.strategy;
-    void options.initialPosition?.top;
-    void options.initialPosition?.left;
-    void options.initialPosition?.right;
-    void options.initialPosition?.bottom;
-
-    if (!el) {
+    if (!el || !enabled()) {
       return;
     }
 
-    const controller = new AbortController();
-    const signal = controller.signal;
+    let drag: AbortController | undefined;
+    let offset = { x: 0, y: 0 };
 
     const onStart = (e: MouseEvent | TouchEvent) => {
-      if (enabledRef.current === false) {
-        return;
-      }
-
       const point = 'touches' in e ? e.touches[0] : e;
-      if (!point) {
+      if (drag || !point || ('button' in e && e.button !== 0)) {
         return;
       }
 
-      if ('button' in e && e.button !== 0) {
+      if (!getHandle(el, e.target, options)) {
         return;
       }
 
-      if (!getHandle(el, e.target, optionsRef.current)) {
-        return;
-      }
-
-      setDragging(true);
-      document.body.style.userSelect = 'none';
-      (document.body.style as any).webkitUserSelect = 'none';
+      drag = new AbortController();
+      const { signal } = drag;
+      lockSelection(signal);
 
       const origin = getOriginPoint(el);
-      offset.current = {
+      offset = {
         x: point.clientX - origin.x,
         y: point.clientY - origin.y,
       };
-
-      onDragStartRef.current?.();
 
       document.addEventListener('mousemove', onMove, { signal });
       document.addEventListener('mouseup', onEnd, { signal });
       document.addEventListener('touchmove', onMove, { signal, passive: false });
       document.addEventListener('touchend', onEnd, { signal });
       document.addEventListener('touchcancel', onEnd, { signal });
+
+      // Publish last: reacting to the start by disabling or unmounting ends the drag right here
+      batch(() => {
+        setIsDragging(true);
+        options.onDragStart?.();
+      });
     };
 
     const onMove = (e: MouseEvent | TouchEvent) => {
-      if (!isDraggingRef.current) {
-        return;
-      }
-
       const point = 'touches' in e ? e.touches[0] : e;
       if (!point) {
         return;
       }
-      e.preventDefault();
 
-      let x = point.clientX - offset.current.x;
-      let y = point.clientY - offset.current.y;
+      if (e.cancelable) {
+        e.preventDefault();
+      }
 
+      const { axis } = options;
       // Convert viewport pointer position into positioning-context coordinates.
-      const parentOrigin = getParentOrigin(el, optionsRef.current);
-      x -= parentOrigin.x;
-      y -= parentOrigin.y;
+      const parentOrigin = getParentOrigin(el, options);
+      const { x, y } = getConstrainedPosition(
+        el,
+        {
+          x: axis === 'y' ? pos.x : point.clientX - offset.x - parentOrigin.x,
+          y: axis === 'x' ? pos.y : point.clientY - offset.y - parentOrigin.y,
+        },
+        options,
+      );
 
-      const constrained = getConstrainedPosition(el, { x, y }, optionsRef.current);
-      if (optionsRef.current.axis === 'x') {
-        x = constrained.x;
-        y = pos.current.y;
-      } else if (optionsRef.current.axis === 'y') {
-        x = pos.current.x;
-        y = constrained.y;
-      } else {
-        x = constrained.x;
-        y = constrained.y;
-      }
-
-      pos.current = { x, y };
-
-      if (ref.current) {
-        ref.current.style.left = `${x}px`;
-        ref.current.style.top = `${y}px`;
-      }
-
-      onPositionChangeRef.current?.({ x, y });
+      pos = { x, y };
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      options.onPositionChange?.({ x, y });
     };
 
     const onEnd = () => {
-      if (isDraggingRef.current) {
-        setDragging(false);
-        document.body.style.userSelect = '';
-        (document.body.style as any).webkitUserSelect = '';
-        onDragEndRef.current?.();
+      if (drag) {
+        drag.abort();
+        drag = undefined;
+        setIsDragging(false);
+        options.onDragEnd?.();
       }
     };
 
-    el.addEventListener('mousedown', onStart, { signal });
-    el.addEventListener('touchstart', onStart, { signal, passive: false });
+    el.addEventListener('mousedown', onStart);
+    el.addEventListener('touchstart', onStart, { passive: false });
 
     onCleanup(() => {
-      controller.abort();
+      el.removeEventListener('mousedown', onStart);
+      el.removeEventListener('touchstart', onStart);
+      untrack(onEnd);
     });
   });
 
@@ -265,13 +248,14 @@ export function useFloatingWindow<T extends HTMLElement = HTMLDivElement>(
       return;
     }
 
-    const observer = new ResizeObserver(() => {
-      const constrained = getConstrainedPosition(el, pos.current, optionsRef.current);
-      pos.current = constrained;
-      el.style.left = `${constrained.x}px`;
-      el.style.top = `${constrained.y}px`;
-    });
+    const update = () => {
+      pos = getConstrainedPosition(el, pos, options);
+      el.style.left = `${pos.x}px`;
+      el.style.top = `${pos.y}px`;
+    };
 
+    untrack(update);
+    const observer = new ResizeObserver(update);
     observer.observe(el);
 
     onCleanup(() => {
@@ -280,14 +264,13 @@ export function useFloatingWindow<T extends HTMLElement = HTMLDivElement>(
   });
 
   const setPosition = (position: FloatingWindowPositionConfig) => {
-    const el = ref.current;
+    const el = untrack(element);
     if (!el) {
       return;
     }
 
-    const current = optionsRef.current;
-    const offsetValue = current.constrainOffset ?? 0;
-    const bounds = getBoundarySize(el, current);
+    const offsetValue = options.constrainOffset ?? 0;
+    const bounds = getBoundarySize(el, options);
 
     let x: number | undefined;
     let y: number | undefined;
@@ -304,20 +287,20 @@ export function useFloatingWindow<T extends HTMLElement = HTMLDivElement>(
       y = bounds.height - el.offsetHeight - position.bottom;
     }
 
-    x = x ?? pos.current.x;
-    y = y ?? pos.current.y;
+    x = x ?? pos.x;
+    y = y ?? pos.y;
 
-    if (current.constrainToViewport) {
+    if (options.constrainToViewport) {
       const clamped = clampToBounds(x, y, el, offsetValue, bounds);
       x = clamped.x;
       y = clamped.y;
     }
 
-    pos.current = { x, y };
-    el.style.position = current.strategy ?? 'fixed';
+    pos = { x, y };
+    el.style.position = options.strategy ?? 'fixed';
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
-    onPositionChangeRef.current?.({ x, y });
+    options.onPositionChange?.({ x, y });
   };
 
   return {
