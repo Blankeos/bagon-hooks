@@ -1,4 +1,4 @@
-import { type Accessor, createMemo, createSignal } from 'solid-js';
+import { type Accessor, createMemo, createSignal, untrack } from 'solid-js';
 import { clamp } from '../utils/clamp';
 import { range } from '../utils/range/range';
 
@@ -50,23 +50,30 @@ export function usePagination({
   const _total = Math.max(Math.trunc(total), 0);
   const [activePage, setActivePage] = createSignal(clamp(page ?? initialPage, 1, _total || 1));
 
+  // `activePage()` only updates after the current tick, this one is always the latest
+  let latestPage = untrack(activePage);
+
+  const changePage = (pageNumber: number) => {
+    latestPage = pageNumber;
+    setActivePage(pageNumber);
+    onChange?.(pageNumber);
+  };
+
   const setPage = (pageNumber: number) => {
     if (pageNumber <= 0) {
       return;
     }
 
     if (pageNumber > _total) {
-      setActivePage(_total);
-      onChange?.(_total);
+      changePage(_total);
       return;
     }
 
-    setActivePage(pageNumber);
-    onChange?.(pageNumber);
+    changePage(pageNumber);
   };
 
-  const next = () => setPage(activePage() + 1);
-  const previous = () => setPage(activePage() - 1);
+  const next = () => setPage(latestPage + 1);
+  const previous = () => setPage(latestPage - 1);
   const first = () => setPage(1);
   const last = () => setPage(_total);
 

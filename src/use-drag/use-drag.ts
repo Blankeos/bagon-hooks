@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-deprecated */
-import { createEffect, createSignal, type Accessor } from 'solid-js';
+import { createSignal, type Accessor } from 'solid-js';
 
 type Vector2 = [number, number];
 
@@ -70,9 +70,7 @@ export interface UseDragOptions {
   enabled?: boolean;
 }
 
-export interface UseDragReturnValue<
-  T extends HTMLElement = any,
-> {
+export interface UseDragReturnValue<T extends HTMLElement = any> {
   /** Ref callback to attach to the drag target element */
   ref: (node: T | null) => (() => void) | void;
 
@@ -132,18 +130,11 @@ function sign(n: number): -1 | 0 | 1 {
 
 const VELOCITY_DECAY_MS = 40;
 
-export function useDrag<
-  T extends HTMLElement = any,
->(handler: (state: UseDragState) => void, options: UseDragOptions = {}): UseDragReturnValue<T> {
+export function useDrag<T extends HTMLElement = any>(
+  handler: (state: UseDragState) => void,
+  options: UseDragOptions = {},
+): UseDragReturnValue<T> {
   const [active, setActive] = createSignal(false);
-
-  let handlerCurrent = handler;
-  let optionsCurrent = options;
-
-  createEffect(() => {
-    handlerCurrent = handler;
-    optionsCurrent = options;
-  });
 
   const state = createInitialState();
   let documentController: AbortController | null = null;
@@ -156,7 +147,7 @@ export function useDrag<
     const elementController = new AbortController();
 
     const applyAxisConstraint = (v: Vector2): Vector2 => {
-      const opts = optionsCurrent;
+      const opts = options;
 
       if (opts.axis === 'x') {
         return [v[0], 0];
@@ -209,7 +200,7 @@ export function useDrag<
     };
 
     const onPointerDown = (event: PointerEvent) => {
-      if (optionsCurrent.enabled === false) {
+      if (options.enabled === false) {
         return;
       }
       if (event.button !== 0) {
@@ -231,13 +222,13 @@ export function useDrag<
       state.canceled = false;
       state.lastVelocity = [0, 0];
 
-      const [tx, ty] = getThresholdVector(optionsCurrent.threshold);
+      const [tx, ty] = getThresholdVector(options.threshold);
       if (tx === 0 && ty === 0) {
         state.thresholdMet = true;
         state.firstFired = true;
         activateDrag();
 
-        handlerCurrent({
+        handler({
           xy: [event.clientX, event.clientY],
           initial: [event.clientX, event.clientY],
           movement: [0, 0],
@@ -270,10 +261,13 @@ export function useDrag<
         return;
       }
 
-      const rawMovement: Vector2 = [event.clientX - state.startXY[0], event.clientY - state.startXY[1]];
+      const rawMovement: Vector2 = [
+        event.clientX - state.startXY[0],
+        event.clientY - state.startXY[1],
+      ];
 
       if (!state.thresholdMet) {
-        const [tx, ty] = getThresholdVector(optionsCurrent.threshold);
+        const [tx, ty] = getThresholdVector(options.threshold);
         if (Math.abs(rawMovement[0]) < tx && Math.abs(rawMovement[1]) < ty) {
           state.prevXY = [event.clientX, event.clientY];
           state.prevTimestamp = event.timeStamp;
@@ -298,7 +292,7 @@ export function useDrag<
       state.prevXY = [event.clientX, event.clientY];
       state.prevTimestamp = event.timeStamp;
 
-      handlerCurrent({
+      handler({
         xy: [event.clientX, event.clientY],
         initial: [...state.startXY] as Vector2,
         movement,
@@ -322,17 +316,20 @@ export function useDrag<
         return;
       }
 
-      const opts = optionsCurrent;
+      const opts = options;
 
       if (!state.thresholdMet) {
         if (opts.filterTaps) {
-          const rawMov: Vector2 = [event.clientX - state.startXY[0], event.clientY - state.startXY[1]];
+          const rawMov: Vector2 = [
+            event.clientX - state.startXY[0],
+            event.clientY - state.startXY[1],
+          ];
           const mov = applyAxisConstraint(rawMov);
           const dist: Vector2 = [Math.abs(mov[0]), Math.abs(mov[1])];
           const maxDist = Math.max(dist[0], dist[1]);
           const isTap = maxDist < (opts.tapThreshold ?? 3);
 
-          handlerCurrent({
+          handler({
             xy: [event.clientX, event.clientY],
             initial: [...state.startXY] as Vector2,
             movement: mov,
@@ -354,7 +351,10 @@ export function useDrag<
         return;
       }
 
-      const rawMovement: Vector2 = [event.clientX - state.startXY[0], event.clientY - state.startXY[1]];
+      const rawMovement: Vector2 = [
+        event.clientX - state.startXY[0],
+        event.clientY - state.startXY[1],
+      ];
       const movement = applyAxisConstraint(rawMovement);
       const distance: Vector2 = [Math.abs(movement[0]), Math.abs(movement[1])];
       const rawDelta: Vector2 = [event.clientX - state.prevXY[0], event.clientY - state.prevXY[1]];
@@ -366,7 +366,7 @@ export function useDrag<
       const maxDistance = Math.max(distance[0], distance[1]);
       const tap = opts.filterTaps === true && maxDistance < (opts.tapThreshold ?? 3);
 
-      handlerCurrent({
+      handler({
         xy: [event.clientX, event.clientY],
         initial: [...state.startXY] as Vector2,
         movement,
@@ -392,10 +392,13 @@ export function useDrag<
         return;
       }
 
-      const rawMovement: Vector2 = [event.clientX - state.startXY[0], event.clientY - state.startXY[1]];
+      const rawMovement: Vector2 = [
+        event.clientX - state.startXY[0],
+        event.clientY - state.startXY[1],
+      ];
       const movement = applyAxisConstraint(rawMovement);
 
-      handlerCurrent({
+      handler({
         xy: [event.clientX, event.clientY],
         initial: [...state.startXY] as Vector2,
         movement,

@@ -1,6 +1,7 @@
 import { IconCode, IconGithub } from 'dev/icons';
 import { Tippy } from 'dev/lib/solid-tippy';
-import { createSignal, FlowProps, JSX, Show } from 'solid-js';
+import type { JSX } from '@solidjs/web';
+import { createSignal, FlowProps, Show } from 'solid-js';
 
 const GITHUB_BLOB_BASE = 'https://github.com/Blankeos/bagon-hooks/blob/main';
 

@@ -1,7 +1,7 @@
 ```tsx
 import { useKeyboard } from 'bagon-hooks';
 
-import { createStore } from 'solid-js/store';
+import { createStore } from 'solid-js';
 
 export function UseKeyboardExample() {
   const [store, setStore] = createStore({ a: false, b: false, c: false, d: false });
@@ -10,29 +10,44 @@ export function UseKeyboardExample() {
     onKeyDown(event) {
       // Refactor this into if statements.
       if (event.key === 'a') {
-        setStore('a', true);
+        setStore(store => {
+          store.a = true;
+        });
       } else if (event.key === 'b') {
-        setStore('b', true);
+        setStore(store => {
+          store.b = true;
+        });
       } else if (event.key === 'c') {
-        setStore('c', true);
+        setStore(store => {
+          store.c = true;
+        });
       } else if (event.key === 'd') {
-        setStore('d', true);
+        setStore(store => {
+          store.d = true;
+        });
       }
     },
     onKeyUp(event) {
       // Refactor this into if statements.
       if (event.key === 'a') {
-        setStore('a', false);
+        setStore(store => {
+          store.a = false;
+        });
       } else if (event.key === 'b') {
-        setStore('b', false);
+        setStore(store => {
+          store.b = false;
+        });
       } else if (event.key === 'c') {
-        setStore('c', false);
+        setStore(store => {
+          store.c = false;
+        });
       } else if (event.key === 'd') {
-        setStore('d', false);
+        setStore(store => {
+          store.d = false;
+        });
       }
     },
   });
-
 
   return (
       <div class="flex h-full w-full items-center justify-center gap-x-1 rounded-md border p-3 py-10 text-center">

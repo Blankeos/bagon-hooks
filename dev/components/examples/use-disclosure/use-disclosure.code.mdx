@@ -5,7 +5,6 @@ import { Show } from 'solid-js';
 
 export function UseDisclosureExample() {
   const [opened, handlers] = useDisclosure(false);
-
   return (
       <div class="flex h-full w-full items-center justify-center gap-x-1 rounded-md border p-3 py-10 text-center text-sm">
         <button onClick={handlers.open} class="rounded bg-blue-500 px-4 py-2 text-white">

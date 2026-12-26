@@ -1,6 +1,6 @@
-import { JSX, VoidProps } from 'solid-js';
+import type { ComponentProps } from '@solidjs/web';
 
-export default function IconGithub(props: VoidProps<JSX.SvgSVGAttributes<SVGSVGElement>>) {
+export default function IconGithub(props: ComponentProps<'svg'>) {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" {...props}>
       <mask id="lineMdGithubLoop0" width="24" height="24" x="0" y="0">

@@ -1,26 +1,17 @@
-import { Accessor, createEffect, on, onMount } from 'solid-js';
+import { Accessor, createEffect } from 'solid-js';
 
 export function useDidUpdate<Next>(
   fn: (previous: Next) => Next,
   dependencies: Accessor<any> | Array<Accessor<any>>,
 ) {
-  let mounted = false;
+  const read = () =>
+    Array.isArray(dependencies) ? dependencies.map(dependency => dependency()) : dependencies();
 
   createEffect(
-    on(
-      // @ts-ignore
-      dependencies,
-      previous => {
-        if (mounted) {
-          fn(previous);
-        }
-        mounted = true;
-      },
-      { defer: true },
-    ),
+    read,
+    value => {
+      fn(value as Next);
+    },
+    { defer: true },
   );
-
-  onMount(() => {
-    mounted = true;
-  });
 }

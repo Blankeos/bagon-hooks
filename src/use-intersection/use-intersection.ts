@@ -6,7 +6,9 @@ export function useIntersection<T extends HTMLElement = any>(
     callback?: (entry?: IntersectionObserverEntry) => void;
   },
 ) {
-  const [entry, setEntry] = createSignal<IntersectionObserverEntry | null>(null);
+  const [entry, setEntry] = createSignal<IntersectionObserverEntry | null>(null, {
+    ownedWrite: true,
+  });
 
   let observer: IntersectionObserver | null = null;
 

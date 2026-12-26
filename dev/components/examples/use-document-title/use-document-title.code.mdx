@@ -6,7 +6,6 @@ export function UseDocumentTitleExample() {
   const [title, setTitle] = useDocumentTitle();
   const [_, cycle] = useToggle(['Home', 'About', 'Awesome']);
 
-
   function _cycle() {
     cycle();
     setTitle(_() as any);

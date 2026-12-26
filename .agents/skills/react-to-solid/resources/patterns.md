@@ -33,46 +33,56 @@ useEffect(() => {
   return () => document.removeEventListener('keydown', handler);
 }, [deps]);
 
-// Solid — auto-track; no dep array
-createEffect(() => {
+// Solid — bind once
+onSettled(() => {
   document.addEventListener('keydown', handler);
-  onCleanup(() => document.removeEventListener('keydown', handler));
+  return () => document.removeEventListener('keydown', handler);
+});
+
+// Solid — bind again when `type` changes
+createEffect(type, current => {
+  document.addEventListener(current, handler);
+  return () => document.removeEventListener(current, handler);
 });
 ```
 
 `useEffectEvent` → delete; use a normal function.
 
-### Explicit / limited tracking
+### Which reads are deps
 
-When you need React-like “only these deps”, or to **stop** other reads from becoming deps:
+Only `compute` is tracked. Reads in `apply` never become deps, so there's no need for `on()` or `untrack`.
 
 ```ts
-import { on, createEffect } from 'solid-js';
-
-// `on()` — LIMIT deps; effect body does not auto-track further reads
-createEffect(on(count, (c) => { /* … */ }));
-createEffect(on(() => [a(), b()], ([a, b]) => { /* … */ }));
-createEffect(on(source, fn, { defer: true })); // skip first run
-
-// Manual `_track` — FORCE certain reads to count; further reads still auto-track
-createEffect(() => {
-  const _track = [state1(), state2()];
-  // …
+createEffect(count, c => {
+  console.log(c, other()); // `other` is NOT a dep
 });
-```
 
-Prefer `on()` to limit deps. Prefer `_track` to ensure deps while keeping auto-track.
+createEffect(
+  () => ({ a: a(), b: b() }),
+  ({ a, b }) => { /* … */ },
+);
+```
 
 ## Skip first run
 
 ```ts
-let mounted = false;
-onMount(() => { mounted = true; });
-createEffect(() => {
-  trackSomething();
-  if (mounted) fn();
-});
+createEffect(source, value => { fn(value); }, { defer: true });
 ```
+
+## Set, then read
+
+```ts
+const [page, setPage] = createSignal(1);
+let latest = 1;
+
+const go = (next: number) => {
+  latest = next;
+  setPage(next);
+};
+const nextPage = () => go(latest + 1); // twice in one click moves two pages
+```
+
+A signal shows its new value after the tick (or `flush()`). Use the setter's updater when that's enough, and a plain variable when callbacks or guards need the newest value too.
 
 ## Debounced callback
 
@@ -87,17 +97,27 @@ return (...args: Parameters<T>) => {
 
 ## Debounced value
 
-Track source in `createEffect`, write to a second signal after timeout; clear timer on cleanup / before reschedule.
+```ts
+const [debounced, setDebounced] = createSignal(untrack(value));
+createEffect(
+  value,
+  next => {
+    const timer = setTimeout(() => setDebounced(() => next), wait);
+    return () => clearTimeout(timer);
+  },
+  { defer: true },
+);
+```
 
 ## External store / matchMedia
 
 ```ts
-createEffect(() => {
-  const m = window.matchMedia(query);
+createEffect(query, current => {
+  const m = window.matchMedia(current);
   const fn = () => setMatches(m.matches);
   fn();
   m.addEventListener('change', fn);
-  onCleanup(() => m.removeEventListener('change', fn));
+  return () => m.removeEventListener('change', fn);
 });
 ```
 
@@ -113,7 +133,7 @@ Signal ref for element + store for rect + optional `requestAnimationFrame` throt
 
 ## IntersectionObserver-style
 
-Callback ref; disconnect on every ref change.
+Callback ref; disconnect on every ref change and in the hook body's `onCleanup`.
 
 ## Props & `children`
 
@@ -142,11 +162,11 @@ return <Show when={trailing()}>{trailing()}</Show>;
 
 **Gotcha:** `<Show when={props.children}>` or `typeof props.x === 'function'` is unreliable — children/accessors are often functions. Resolve with `children()` first. Skipping it commonly causes **hydration mismatches**.
 
-Hook args that change over time: accept `Accessor<T> | T` and call through a getter inside effects.
+Hook args that change over time: accept `Accessor<T> | T` and call through a getter in the effect's `compute`.
 
 ## Layout measure after style write
 
-Solid batches DOM style updates in effects. Measuring `scrollHeight` / `getBoundingClientRect` in the same turn as a style write often returns `0` / stale geometry.
+Solid applies DOM updates at the end of the tick. Measuring `scrollHeight` / `getBoundingClientRect` in the same turn as a style write often returns `0` / stale geometry.
 
 ```ts
 el.style.display = 'block';
@@ -155,7 +175,7 @@ void el.offsetHeight; // force reflow so the next read is correct
 const height = el.scrollHeight;
 ```
 
-Double `requestAnimationFrame` also works when you prefer not to write styles imperatively. There is no Solid `flushSync` — don't import React's.
+Double `requestAnimationFrame` also works when you prefer not to write styles imperatively. `flush()` is Solid's `flushSync`: it applies pending signal writes to the DOM.
 
 ## Mutable browser objects as signals
 

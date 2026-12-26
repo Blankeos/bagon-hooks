@@ -1,4 +1,4 @@
-import { Accessor, createEffect, createSignal, onCleanup, untrack } from 'solid-js';
+import { Accessor, createEffect, createSignal, untrack } from 'solid-js';
 
 export interface UseScrollSpyHeadingData {
   /** Heading depth, 1-6 */
@@ -105,10 +105,8 @@ function getHeadingsData(
   return data;
 }
 
-function resolveScrollHost(
-  scrollHost: UseScrollSpyOptions['scrollHost'],
-): HTMLElement | Window {
-  const value = typeof scrollHost === 'function' ? scrollHost() : scrollHost;
+function resolveScrollHost(scrollHost: UseScrollSpyOptions['scrollHost']): HTMLElement | Window {
+  const value = typeof scrollHost === 'function' ? untrack(scrollHost) : scrollHost;
   if (!value) {
     return window;
   }
@@ -129,7 +127,11 @@ function getHeadingTop(heading: HTMLHeadingElement, host: HTMLElement | Window) 
 }
 
 /** Standard scrollspy: last heading whose top is at or above the offset. Defaults to 0. */
-function getActiveElement(headings: HTMLHeadingElement[], offset: number, host: HTMLElement | Window) {
+function getActiveElement(
+  headings: HTMLHeadingElement[],
+  offset: number,
+  host: HTMLElement | Window,
+) {
   if (headings.length === 0) {
     return -1;
   }
@@ -154,8 +156,11 @@ export function useScrollSpy(options: UseScrollSpyOptions = {}): UseScrollSpyRet
   const getDepth = options.getDepth || getDefaultDepth;
   const getValue = options.getValue || getDefaultValue;
 
+  // `headingsData()` only updates after the current tick, this one is always the latest
+  let latestData: UseScrollSpyHeadingData[] = [];
+
   /** Headings re-resolved against the DOM, so detached nodes don't report empty rects */
-  const currentHeadings = () => untrack(headingsData).map(d => d.getNode());
+  const currentHeadings = () => latestData.map(d => d.getNode());
 
   const initialize = () => {
     const host = resolveScrollHost(options.scrollHost);
@@ -167,14 +172,23 @@ export function useScrollSpy(options: UseScrollSpyOptions = {}): UseScrollSpyRet
       headings = headings.filter(heading => (host as HTMLElement).contains(heading));
     }
     setInitialized(headings.length > 0);
-    setHeadingsData(getHeadingsData(headings, getDepth, getValue, selector));
+    latestData = getHeadingsData(headings, getDepth, getValue, selector);
+    setHeadingsData(latestData);
     setActive(getActiveElement(headings, options.offset || 0, host));
   };
 
-  createEffect(() => {
-    void options.selector;
-    void options.offset;
-    // Track resolved host so late-bound refs/signals reinitialize the spy.
+  // Tracked, so late-bound refs/signals reinitialize the spy.
+  const getDependencies = () => [
+    options.selector,
+    options.offset,
+    // This part also runs on the server, where there is no element to look up.
+    typeof options.scrollHost === 'function' && typeof document !== 'undefined'
+      ? options.scrollHost()
+      : options.scrollHost,
+  ];
+
+  createEffect(getDependencies, () => {
+    // Resolved here and not above: this part runs once the page is rendered.
     const host = resolveScrollHost(options.scrollHost);
     initialize();
     const handleScroll = () => {
@@ -189,14 +203,14 @@ export function useScrollSpy(options: UseScrollSpyOptions = {}): UseScrollSpyRet
     handleScroll();
     requestAnimationFrame(handleScroll);
 
-    onCleanup(() => {
+    return () => {
       scrollTarget.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', handleScroll);
-    });
+    };
   });
 
   const scrollTo = (index: number, scrollToOptions: UseScrollSpyScrollToOptions = {}) => {
-    const heading = untrack(headingsData)[index]?.getNode();
+    const heading = latestData[index]?.getNode();
     if (!heading) return;
 
     const host = resolveScrollHost(options.scrollHost);
@@ -212,7 +226,10 @@ export function useScrollSpy(options: UseScrollSpyOptions = {}): UseScrollSpyRet
 
     const hostEl = host as HTMLElement;
     const top =
-      heading.getBoundingClientRect().top - hostEl.getBoundingClientRect().top + hostEl.scrollTop - offset;
+      heading.getBoundingClientRect().top -
+      hostEl.getBoundingClientRect().top +
+      hostEl.scrollTop -
+      offset;
     hostEl.scrollTo({ top, behavior });
   };
 

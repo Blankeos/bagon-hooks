@@ -1,4 +1,4 @@
-import { Accessor, createEffect, createSignal, onCleanup } from 'solid-js';
+import { Accessor, createEffect, createSignal } from 'solid-js';
 
 export interface UseFetchOptions extends RequestInit {
   /** Automatically invoke fetch on mount / when url changes. Default: `true` */
@@ -83,15 +83,13 @@ export function useFetch<T>(
       .finally(() => callerSignal?.removeEventListener('abort', abortFromCaller));
   };
 
-  createEffect(() => {
-    // Track url when it's an accessor
-    resolveUrl();
-
+  // Runs again when the url is an accessor and it changes
+  createEffect(resolveUrl, () => {
     if (autoInvoke) {
       refetch();
     }
 
-    onCleanup(abort);
+    return abort;
   });
 
   return { data, loading, error, refetch, abort };

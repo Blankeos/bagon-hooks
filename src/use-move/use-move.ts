@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, onMount } from 'solid-js';
+import { createEffect, createSignal, onSettled } from 'solid-js';
 import { clamp } from '../utils/clamp';
 
 export interface UseMovePosition {
@@ -23,24 +23,28 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
   handlers?: useMoveHandlers,
   dir: 'ltr' | 'rtl' = 'ltr',
 ) {
-  const [ref, setRef] = createSignal<T>();
+  const [ref, setRef] = createSignal<T | undefined>(undefined, { ownedWrite: true });
   let mounted = false;
   let isSliding = false;
   let frame = 0;
   const [active, setActive] = createSignal(false);
 
-  onMount(() => {
+  onSettled(() => {
     mounted = true;
   });
 
-  createEffect(() => {
+  createEffect(ref, node => {
+    if (!node) {
+      return;
+    }
+
     const onScrub = ({ x, y }: UseMovePosition) => {
       cancelAnimationFrame(frame);
 
       frame = requestAnimationFrame(() => {
-        if (mounted && ref()) {
-          ref()!.style.userSelect = 'none';
-          const rect = ref()!.getBoundingClientRect();
+        if (mounted) {
+          node.style.userSelect = 'none';
+          const rect = node.getBoundingClientRect();
 
           if (rect.width && rect.height) {
             const _x = clamp((x - rect.left) / rect.width, 0, 1);
@@ -118,15 +122,13 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
       });
     };
 
-    ref()?.addEventListener('mousedown', onMouseDown);
-    ref()?.addEventListener('touchstart', onTouchStart, { passive: false });
+    node.addEventListener('mousedown', onMouseDown);
+    node.addEventListener('touchstart', onTouchStart, { passive: false });
 
-    onCleanup(() => {
-      if (ref()) {
-        ref()!.removeEventListener('mousedown', onMouseDown);
-        ref()!.removeEventListener('touchstart', onTouchStart);
-      }
-    });
+    return () => {
+      node.removeEventListener('mousedown', onMouseDown);
+      node.removeEventListener('touchstart', onTouchStart);
+    };
   });
 
   return { ref: setRef, active };

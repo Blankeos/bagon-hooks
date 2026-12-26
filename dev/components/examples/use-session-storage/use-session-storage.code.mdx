@@ -1,12 +1,11 @@
 ```tsx
 import { useSessionStorage } from 'bagon-hooks';
 
-
 export function UseSessionStorageExample() {
-  const [value, setValue, removeValue] = useSessionStorage('bagon-session-demo', {
+  const [value, setValue, removeValue] = useSessionStorage({
+    key: 'bagon-session-demo',
     defaultValue: 'hello session',
   });
-
 
   return (
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center text-sm">

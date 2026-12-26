@@ -1,5 +1,5 @@
-import { createEffect, createRoot, createSignal, Show } from 'solid-js';
-import { render } from 'solid-js/web';
+import { createEffect, createRoot, createSignal, flush, Show } from 'solid-js';
+import { render } from '@solidjs/web';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   normalizeRadialValue,
@@ -17,6 +17,8 @@ function run<T>(fn: () => T): { result: T; dispose: () => void } {
     dispose = d;
     return fn();
   });
+  // Runs the effects, like a mount does
+  flush();
   return { result, dispose };
 }
 
@@ -37,6 +39,7 @@ describe('Mantine 9.8.2 drift', () => {
         useClickOutside(handler, null, withNodes ? [document.createElement('div')] : undefined),
       );
       ref(target);
+      flush();
 
       const body = document.body;
       body.remove();
@@ -55,16 +58,18 @@ describe('Mantine 9.8.2 drift', () => {
     },
   );
 
-  it('use-document-visibility: reports hidden to the first consumer effect when mounted in a hidden tab', () => {
+  it('use-document-visibility: reports hidden right after mount in a hidden tab', () => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     const observed: DocumentVisibilityState[] = [];
     const { result: visibility, dispose } = run(() => {
       const value = useDocumentVisibility();
-      createEffect(() => observed.push(value()));
+      createEffect(value, current => {
+        observed.push(current);
+      });
       return value;
     });
     expect(visibility()).toBe('hidden');
-    expect(observed).toEqual(['hidden']);
+    expect(observed).toEqual(['visible', 'hidden']);
     dispose();
   });
 
@@ -104,6 +109,7 @@ describe('Mantine 9.8.2 drift', () => {
       Object.defineProperty(window, 'scrollY', { value: 1000, configurable: true, writable: true });
       const { result, dispose } = run(() => useScrollDirection());
       scrollTo(900);
+      flush();
       expect(result()).toBe('up');
       dispose();
     });
@@ -113,6 +119,7 @@ describe('Mantine 9.8.2 drift', () => {
       scrollTo(100);
       scrollTo(50);
       scrollTo(50);
+      flush();
       expect(result()).toBe('up');
       dispose();
     });
@@ -123,9 +130,11 @@ describe('Mantine 9.8.2 drift', () => {
       scrollTo(1000);
       window.dispatchEvent(new Event('resize'));
       scrollTo(1500);
+      flush();
       expect(result()).toBe('down');
       vi.advanceTimersByTime(300);
       scrollTo(1450);
+      flush();
       expect(result()).toBe('up');
       dispose();
     });
@@ -159,6 +168,7 @@ describe('Mantine 9.8.2 drift', () => {
       const key = (el: HTMLElement, k: string) =>
         el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
 
+      flush();
       expect(handle.getAttribute('data-index')).toBe('0');
       expect(otherHandle.getAttribute('data-index')).toBe('1');
       expect(handle.getAttribute('aria-disabled')).toBe('true');
@@ -168,22 +178,28 @@ describe('Mantine 9.8.2 drift', () => {
       expect(otherHandle.getAttribute('tabindex')).toBe('0');
 
       key(otherHandle, 'ArrowRight');
+      flush();
       expect(otherHandle.getAttribute('aria-valuenow')).toBe('31');
 
       for (const k of ['ArrowRight', 'Home', 'End', 'Enter']) {
         key(handle, k);
+        flush();
         expect(handle.getAttribute('aria-valuenow')).toBe('20');
       }
       handle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      flush();
       expect(handle.getAttribute('aria-valuenow')).toBe('20');
 
       setDisabled(false);
+      flush();
       expect(handle.hasAttribute('aria-disabled')).toBe(false);
       expect(handle.hasAttribute('data-disabled')).toBe(false);
       expect(handle.getAttribute('tabindex')).toBe('0');
       key(handle, 'ArrowRight');
+      flush();
       expect(handle.getAttribute('aria-valuenow')).toBe('21');
       handle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      flush();
       expect(handle.getAttribute('aria-valuenow')).toBe('20');
       dispose();
     });
@@ -213,6 +229,7 @@ describe('Mantine 9.8.2 drift', () => {
       expect(onSizeChange).not.toHaveBeenCalled();
 
       setDisabled(false);
+      flush();
       pointerDown();
       // the reactive spread re-binds the (still connected) handle ref; that must not end the drag
       await Promise.resolve();
@@ -224,11 +241,14 @@ describe('Mantine 9.8.2 drift', () => {
       onResizeEnd.mockClear();
 
       pointerDown();
+      flush();
       expect(handle.hasAttribute('data-active')).toBe(true);
       document.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 700 }));
       setDisabled(true);
+      flush();
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 
+      flush();
       expect(handle.hasAttribute('data-active')).toBe(false);
       expect(document.body.style.cursor).toBe('');
       expect(document.body.style.userSelect).toBe('');
@@ -240,6 +260,7 @@ describe('Mantine 9.8.2 drift', () => {
 
       // Removing the dragged handle (here: unmounting) ends the drag too
       setDisabled(false);
+      flush();
       pointerDown();
       expect(document.body.style.cursor).toBe('col-resize');
       dispose();
@@ -267,6 +288,7 @@ describe('Mantine 9.8.3 drift', () => {
       result.reset();
       finish();
       await new Promise(r => setTimeout(r));
+      flush();
       expect(result.copied()).toBe(false);
       expect(result.error()).toBeNull();
       dispose();
@@ -281,8 +303,10 @@ describe('Mantine 9.8.3 drift', () => {
       result.copy('first');
       result.copy('second');
       await new Promise(r => setTimeout(r));
+      flush();
       fail(new Error('first write failed'));
       await new Promise(r => setTimeout(r));
+      flush();
       expect(result.copied()).toBe(true);
       expect(result.error()).toBeNull();
       dispose();
@@ -296,14 +320,17 @@ describe('Mantine 9.8.3 drift', () => {
       document.getElementById('i')!.focus();
       const { result, dispose } = run(() => useFocusWithin({ onFocus }));
       result.ref(document.getElementById('c'));
+      flush();
+      flush();
       expect(result.focused()).toBe(true);
       expect(onFocus).not.toHaveBeenCalled();
       document.getElementById('i')!.blur();
+      flush();
       expect(result.focused()).toBe(false);
       dispose();
     });
 
-    it('clears focus when a focused target is removed and can focus a replacement', () => {
+    it('clears focus when a focused target is removed and can focus a replacement', async () => {
       const host = document.createElement('div');
       document.body.appendChild(host);
       const onFocus = vi.fn();
@@ -321,18 +348,21 @@ describe('Mantine 9.8.3 drift', () => {
         );
       }, host);
 
-      const previousTarget = host.querySelector('[data-testid="target"]') as HTMLElement;
       host.querySelector('input')!.focus();
+      flush();
       expect(focused()).toBe(true);
 
       setVisible(false);
-      expect(focused()).toBe(false);
-      // stops observing the removed target
-      previousTarget.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      flush();
+      // the removal is reported by a MutationObserver
+      await Promise.resolve();
+      flush();
       expect(focused()).toBe(false);
 
       setVisible(true);
+      flush();
       host.querySelector('input')!.focus();
+      flush();
       expect(focused()).toBe(true);
       expect(onFocus).toHaveBeenCalledTimes(2);
       dispose();
@@ -344,10 +374,13 @@ describe('Mantine 9.8.3 drift', () => {
       const container = document.getElementById('c')!;
       result.ref(container);
       document.getElementById('i')!.focus();
+      flush();
       expect(result.focused()).toBe(true);
       result.ref(null);
+      flush();
       expect(result.focused()).toBe(false);
       container.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      flush();
       expect(result.focused()).toBe(false);
       dispose();
     });

@@ -1,4 +1,4 @@
-import { Accessor, createEffect, createSignal, onCleanup } from 'solid-js';
+import { Accessor, createEffect, createSignal, untrack } from 'solid-js';
 
 export interface UseScrollerOptions {
   /** Amount of pixels to scroll when calling `scrollStart` / `scrollEnd`, `200` by default */
@@ -66,7 +66,7 @@ export interface UseScrollerReturnValue<T extends HTMLElement = HTMLDivElement> 
 export function useScroller<T extends HTMLElement = HTMLDivElement>(
   options: UseScrollerOptions = {},
 ): UseScrollerReturnValue<T> {
-  const [container, setContainer] = createSignal<T | null>(null);
+  const [container, setContainer] = createSignal<T | null>(null, { ownedWrite: true });
 
   const [canScrollStart, setCanScrollStart] = createSignal(false);
   const [canScrollEnd, setCanScrollEnd] = createSignal(false);
@@ -82,7 +82,7 @@ export function useScroller<T extends HTMLElement = HTMLDivElement>(
   const behavior = () => options.behavior ?? 'smooth';
 
   const updateScrollState = () => {
-    const node = container();
+    const node = untrack(container);
     if (!node) {
       return;
     }
@@ -110,8 +110,7 @@ export function useScroller<T extends HTMLElement = HTMLDivElement>(
     });
   };
 
-  createEffect(() => {
-    const node = container();
+  createEffect(container, node => {
     if (!node) {
       return;
     }
@@ -125,11 +124,11 @@ export function useScroller<T extends HTMLElement = HTMLDivElement>(
       resizeObserver?.observe(node.firstElementChild);
     }
 
-    onCleanup(() => {
+    return () => {
       node.removeEventListener('scroll', updateScrollState);
       resizeObserver?.disconnect();
       removeClickSuppressor?.();
-    });
+    };
   });
 
   const scroll = (direction: 'start' | 'end') => {

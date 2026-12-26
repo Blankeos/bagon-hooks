@@ -1,4 +1,4 @@
-import { Accessor, createEffect, createSignal, onCleanup } from 'solid-js';
+import { Accessor, createEffect, createSignal, untrack } from 'solid-js';
 
 export interface UseMediaQueryOptions {
   getInitialValueInEffect: boolean;
@@ -47,15 +47,15 @@ export function useMediaQuery(
   },
 ) {
   const [matches, setMatches] = createSignal(
-    getInitialValueInEffect ? initialValue : getInitialValue(query()),
+    getInitialValueInEffect ? initialValue : getInitialValue(untrack(query)),
   );
 
-  createEffect(() => {
+  createEffect(query, query => {
     try {
       if ('matchMedia' in window) {
-        const queryRef = window.matchMedia(query());
+        const queryRef = window.matchMedia(query);
         setMatches(queryRef.matches);
-        onCleanup(attachMediaListener(queryRef, event => setMatches(event.matches)));
+        return attachMediaListener(queryRef, event => setMatches(event.matches));
       }
     } catch {
       // Safari iframe compatibility issue

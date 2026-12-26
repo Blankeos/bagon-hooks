@@ -1,4 +1,4 @@
-import { onCleanup, onMount } from 'solid-js';
+import { onSettled } from 'solid-js';
 
 export type UseLongPressEvent = 'mouse' | 'touch';
 
@@ -53,9 +53,7 @@ export function useLongPress(
   let timeout = -1;
   let startPosition: { x: number; y: number } | null = null;
 
-  onMount(() => {
-    onCleanup(() => window.clearTimeout(timeout));
-  });
+  onSettled(() => () => window.clearTimeout(timeout));
 
   if (typeof onLongPress !== 'function') {
     return {} as UseLongPressReturnValue;
@@ -63,11 +61,7 @@ export function useLongPress(
 
   const moveEnabled = cancelOnMove !== false;
   const moveThreshold =
-    cancelOnMove === true
-      ? DEFAULT_MOVE_THRESHOLD
-      : cancelOnMove === false
-        ? 0
-        : cancelOnMove;
+    cancelOnMove === true ? DEFAULT_MOVE_THRESHOLD : cancelOnMove === false ? 0 : cancelOnMove;
 
   const start = (event: MouseEvent | TouchEvent) => {
     if (isPressed || (!isMouseEvent(event) && !isTouchEvent(event))) {

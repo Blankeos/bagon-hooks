@@ -29,7 +29,7 @@ export function useQueue<T>({
   });
 
   const add = (...items: T[]) =>
-    setState((current) => {
+    setState(current => {
       const results = [...current.state, ...current.queue, ...items];
 
       return {
@@ -39,7 +39,7 @@ export function useQueue<T>({
     });
 
   const update = (fn: (state: T[]) => T[]) =>
-    setState((current) => {
+    setState(current => {
       const results = fn([...current.state, ...current.queue]);
 
       return {
@@ -48,7 +48,7 @@ export function useQueue<T>({
       };
     });
 
-  const cleanQueue = () => setState((current) => ({ state: current.state, queue: [] }));
+  const cleanQueue = () => setState(current => ({ state: current.state, queue: [] }));
 
   return {
     state: createMemo(() => state().state),

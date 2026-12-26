@@ -1,13 +1,5 @@
-import {
-  Accessor,
-  batch,
-  createEffect,
-  createMemo,
-  createSignal,
-  getOwner,
-  onCleanup,
-  untrack,
-} from 'solid-js';
+import { Accessor, createEffect, createMemo, createSignal, untrack } from 'solid-js';
+import { watchRemoval } from '../utils/watch-removal';
 
 let activeDrags = 0;
 let restoreSelection: () => void;
@@ -108,50 +100,54 @@ export interface UseFloatingWindowReturnValue<T extends HTMLElement> {
 export function useFloatingWindow<T extends HTMLElement = HTMLDivElement>(
   options: UseFloatingWindowOptions = {},
 ): UseFloatingWindowReturnValue<T> {
-  const [element, setElement] = createSignal<T | null>(null);
+  const [element, setElement] = createSignal<T | null>(null, { ownedWrite: true });
   const [isDragging, setIsDragging] = createSignal(false);
 
   let pos = { x: 0, y: 0 };
+  // The signal only updates after the current tick, this one is always the latest
+  let currentElement: T | null = null;
   let initializedElement: T | null = null;
 
-  const enabled = createMemo(() => options.enabled !== false);
-
   const assignRef = (node: T | null) => {
+    currentElement = node;
     setElement(() => node);
-
-    // Solid never calls refs with `null`: detach once the node was actually removed
-    // (a reactive spread re-binds the same, still-connected node)
-    if (node && getOwner()) {
-      onCleanup(() => {
-        queueMicrotask(() => {
-          if (!node.isConnected) {
-            setElement(current => (current === node ? null : current));
-          }
-        });
-      });
-    }
   };
 
-  // Applies the initial position once per element; later option changes keep the current position
-  createEffect(() => {
-    const el = element();
-    if (el && el !== initializedElement) {
-      untrack(() => {
-        el.style.position = options.strategy ?? 'fixed';
-        pos = calculateInitialPosition(el, options);
-      });
-      el.style.left = `${pos.x}px`;
-      el.style.top = `${pos.y}px`;
-      el.style.right = 'unset';
-      el.style.bottom = 'unset';
+  /** Applies the initial position once per element; later option changes keep the current one */
+  const initialize = (el: T) => {
+    if (el === initializedElement) {
+      return;
     }
+
     initializedElement = el;
+    el.style.position = options.strategy ?? 'fixed';
+    pos = calculateInitialPosition(el, options);
+    el.style.left = `${pos.x}px`;
+    el.style.top = `${pos.y}px`;
+    el.style.right = 'unset';
+    el.style.bottom = 'unset';
+  };
+
+  createEffect(element, el => {
+    if (!el) {
+      initializedElement = null;
+      return;
+    }
+
+    untrack(() => initialize(el));
+    return watchRemoval(el, () => {
+      if (currentElement === el) {
+        assignRef(null);
+      }
+    });
   });
 
+  // A memo, so the effect below only runs again when this really changes and not mid-drag
+  const dragTarget = createMemo(() => (options.enabled === false ? null : element()));
+
   // Options are read when events fire, so changing them does not interrupt a drag
-  createEffect(() => {
-    const el = element();
-    if (!el || !enabled()) {
+  createEffect(dragTarget, el => {
+    if (!el) {
       return;
     }
 
@@ -185,10 +181,8 @@ export function useFloatingWindow<T extends HTMLElement = HTMLDivElement>(
       document.addEventListener('touchcancel', onEnd, { signal });
 
       // Publish last: reacting to the start by disabling or unmounting ends the drag right here
-      batch(() => {
-        setIsDragging(true);
-        options.onDragStart?.();
-      });
+      setIsDragging(true);
+      options.onDragStart?.();
     };
 
     const onMove = (e: MouseEvent | TouchEvent) => {
@@ -231,19 +225,21 @@ export function useFloatingWindow<T extends HTMLElement = HTMLDivElement>(
     el.addEventListener('mousedown', onStart);
     el.addEventListener('touchstart', onStart, { passive: false });
 
-    onCleanup(() => {
+    return () => {
       el.removeEventListener('mousedown', onStart);
       el.removeEventListener('touchstart', onStart);
       untrack(onEnd);
-    });
+    };
   });
 
-  createEffect(() => {
-    const el = element();
-    void options.constrainToViewport;
-    void options.constrainOffset;
-    void options.strategy;
+  const getBounds = () => ({
+    el: element(),
+    constrainToViewport: options.constrainToViewport,
+    constrainOffset: options.constrainOffset,
+    strategy: options.strategy,
+  });
 
+  createEffect(getBounds, ({ el }) => {
     if (!el) {
       return;
     }
@@ -258,16 +254,16 @@ export function useFloatingWindow<T extends HTMLElement = HTMLDivElement>(
     const observer = new ResizeObserver(update);
     observer.observe(el);
 
-    onCleanup(() => {
-      observer.disconnect();
-    });
+    return () => observer.disconnect();
   });
 
   const setPosition = (position: FloatingWindowPositionConfig) => {
-    const el = untrack(element);
+    const el = currentElement;
     if (!el) {
       return;
     }
+
+    initialize(el);
 
     const offsetValue = options.constrainOffset ?? 0;
     const bounds = getBoundarySize(el, options);
@@ -379,7 +375,9 @@ function calculateInitialPosition(
     y = px(style.top) || bounds.height - height - px(style.bottom) || offset;
   }
 
-  return options.constrainToViewport ? clampToBounds(x, y, el, options.constrainOffset, bounds) : { x, y };
+  return options.constrainToViewport
+    ? clampToBounds(x, y, el, options.constrainOffset, bounds)
+    : { x, y };
 }
 
 function getConstrainedPosition(

@@ -3,16 +3,12 @@ import { ExampleBase } from '../example-base';
 import Code from './use-move.code.mdx';
 
 import { createSignal } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 
 export function UseMoveExample() {
   const [value, setValue] = createSignal({ x: 0.5, y: 0.5 });
   const { ref, active } = useMove(({ x, y }) => {
     setValue({ x, y });
   }, {});
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
 
   return (
     <ExampleBase
@@ -26,7 +22,7 @@ export function UseMoveExample() {
           container.
         </>
       }
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-x-1 gap-y-3 rounded-md border p-3 py-10 text-center">
         <div

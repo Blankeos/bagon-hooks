@@ -1,4 +1,3 @@
-import { useMDXComponents } from 'solid-jsx';
 import { useSplitter } from 'src/use-splitter';
 import { ExampleBase } from '../example-base';
 import Code from './use-splitter.code.mdx';
@@ -12,9 +11,6 @@ export function UseSplitterExample() {
     ],
   });
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   const formatSize = (size: number | string) =>
     typeof size === 'number' ? `${Math.round(size)}%` : String(size);
 
@@ -22,7 +18,7 @@ export function UseSplitterExample() {
     <ExampleBase
       title="useSplitter"
       description="Accessible split views with keyboard and pointer resizing."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full items-center justify-center rounded-md border p-3 py-10">
         <div ref={splitter.ref} class="flex h-48 w-full overflow-hidden rounded-md border">

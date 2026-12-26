@@ -1,4 +1,3 @@
-import { useMDXComponents } from 'solid-jsx';
 import { useTilt } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-tilt.code.mdx';
@@ -6,14 +5,11 @@ import Code from './use-tilt.code.mdx';
 export function UseTiltExample() {
   const { ref, roll, tilt, source } = useTilt<HTMLDivElement>();
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   return (
     <ExampleBase
       title="useTilt"
       description="Normalized roll / tilt from the pointer over an element, or device orientation on mobile."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center">
         <div ref={ref} style={{ perspective: '800px' }}>

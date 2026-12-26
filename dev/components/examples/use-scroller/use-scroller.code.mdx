@@ -1,9 +1,9 @@
 ```tsx
+import { useScroller } from 'bagon-hooks';
 
 export function UseScrollerExample() {
   const { ref, canScrollStart, canScrollEnd, scrollStart, scrollEnd, isDragging, dragHandlers } =
     useScroller({ scrollAmount: 160 });
-
 
   return (
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center">

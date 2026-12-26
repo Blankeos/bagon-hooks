@@ -1,4 +1,5 @@
 ```tsx
+import { useSplitter } from 'bagon-hooks';
 
 export function UseSplitterExample() {
   const splitter = useSplitter({
@@ -8,7 +9,6 @@ export function UseSplitterExample() {
       { defaultSize: 60, min: 20 },
     ],
   });
-
 
   const formatSize = (size: number | string) =>
     typeof size === 'number' ? `${Math.round(size)}%` : String(size);

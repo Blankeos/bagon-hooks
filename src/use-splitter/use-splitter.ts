@@ -1,5 +1,6 @@
 // @ts-nocheck — faithful upstream port; noUncheckedIndexedAccess noise across panel/size math
-import { Accessor, JSX, createEffect, createMemo, createSignal, getOwner, onCleanup } from 'solid-js';
+import { Accessor, createEffect, createMemo, createSignal, onSettled, untrack } from 'solid-js';
+import { watchRemoval } from '../utils/watch-removal';
 import { useUncontrolled } from '../use-uncontrolled/use-uncontrolled';
 
 type RefCallback<T> = (element: T | null) => void;
@@ -110,15 +111,15 @@ export interface UseSplitterReturnValue<T extends HTMLElement = any> {
     'aria-valuenow': number;
     'aria-valuemin': number;
     'aria-valuemax': number;
-    'aria-disabled': boolean | undefined;
+    'aria-disabled': 'true' | undefined;
     tabIndex: number;
     onKeyDown: KeyboardEventHandler;
     /** Solid event name (React: `onDoubleClick`) */
     onDblClick: MouseEventHandler;
-    'data-active': boolean | undefined;
+    'data-active': 'true' | undefined;
     'data-orientation': 'horizontal' | 'vertical';
     'data-index': number;
-    'data-disabled': boolean | undefined;
+    'data-disabled': 'true' | undefined;
   };
   /** Programmatically set sizes, each value keeps its declared unit */
   setSizes: (sizes: SplitterPaneSize[]) => void;
@@ -678,10 +679,7 @@ export function useSplitter<T extends HTMLElement = any>(
   const defaultSizes = panels.map((panel) => panel.defaultSize);
 
   const [currentSizes, setCurrentSizes] = useUncontrolled<SplitterPaneSize[]>({
-    value:
-      controlledSizes !== undefined
-        ? () => controlledSizes
-        : undefined,
+    value: controlledSizes !== undefined ? () => controlledSizes : undefined,
     defaultValue: defaultSizes,
     finalValue: defaultSizes,
     onChange: onSizeChange,
@@ -695,14 +693,15 @@ export function useSplitter<T extends HTMLElement = any>(
 
   const internalStateRef = { current: createInitialInternalState() as SplitterInternalState };
   const containerRef = { current: null as T | null };
-  const [containerNode, setContainerNode] = createSignal<T | null>(null);
+  const [containerNode, setContainerNode] = createSignal<T | null>(null, { ownedWrite: true });
   const containerSizeRef = { current: 0 };
   const rootFontSizeRef = { current: 16 };
   const documentControllerRef = { current: null as AbortController | null };
   const frameRef = { current: 0 };
-  const currentSizesRef = { current: currentSizes() as SplitterPaneSize[] };
-  createEffect(() => {
-    currentSizesRef.current = currentSizes();
+  const stopWatchingRef = { current: null as (() => void) | null };
+  const currentSizesRef = { current: untrack(currentSizes) as SplitterPaneSize[] };
+  createEffect(currentSizes, (sizes) => {
+    currentSizesRef.current = sizes;
   });
 
   const preCollapseSizesRef = {
@@ -711,7 +710,7 @@ export function useSplitter<T extends HTMLElement = any>(
 
   const collapsed = createMemo(() => currentSizes().map((size) => sizeMagnitude(size) === 0));
 
-  const measureContainer = (() => {
+  const measureContainer = () => {
     const node = containerRef.current;
     if (!node) {
       return 0;
@@ -720,13 +719,12 @@ export function useSplitter<T extends HTMLElement = any>(
     return (optionsRef.current.orientation ?? 'horizontal') === 'horizontal'
       ? rect.width
       : rect.height;
-  });
+  };
 
-  const updateSizes = (
-    (newSizes: SplitterPaneSize[]) => {
-      currentSizesRef.current = newSizes;
-      setCurrentSizes(newSizes);
-    });
+  const updateSizes = (newSizes: SplitterPaneSize[]) => {
+    currentSizesRef.current = newSizes;
+    setCurrentSizes(newSizes);
+  };
 
   const collapsePanel = (panelIndex: number) => {
     if (!panels[panelIndex]?.collapsible) {
@@ -836,60 +834,57 @@ export function useSplitter<T extends HTMLElement = any>(
     emitCollapseTransitions(raw, encoded, working, next);
   };
 
-  const toggleCollapsePanel = (
-    (panelIndex: number) => {
-      if (sizeMagnitude(currentSizesRef.current[panelIndex]) === 0) {
-        expandPanel(panelIndex);
-      } else {
-        collapsePanel(panelIndex);
-      }
-    });
+  const toggleCollapsePanel = (panelIndex: number) => {
+    if (sizeMagnitude(currentSizesRef.current[panelIndex]) === 0) {
+      expandPanel(panelIndex);
+    } else {
+      collapsePanel(panelIndex);
+    }
+  };
 
-  const reset = (
-    (handleIndex: number) => {
-      const raw = currentSizesRef.current;
+  const reset = (handleIndex: number) => {
+    const raw = currentSizesRef.current;
 
-      const beforeIdx = handleIndex;
-      const afterIdx = handleIndex + 1;
-      if (beforeIdx < 0 || afterIdx >= raw.length) {
-        return;
-      }
+    const beforeIdx = handleIndex;
+    const afterIdx = handleIndex + 1;
+    if (beforeIdx < 0 || afterIdx >= raw.length) {
+      return;
+    }
 
-      const container = pixelMode ? containerSizeRef.current || measureContainer() : 0;
-      const rootFontSize = rootFontSizeRef.current;
-      const working = resolveWorkingSizes(raw, pixelMode, container, rootFontSize);
-      const resolvedPanels = optionsRef.current.panels.map((panel) =>
-        resolvePanel(panel, pixelMode, container, rootFontSize)
-      );
+    const container = pixelMode ? containerSizeRef.current || measureContainer() : 0;
+    const rootFontSize = rootFontSizeRef.current;
+    const working = resolveWorkingSizes(raw, pixelMode, container, rootFontSize);
+    const resolvedPanels = optionsRef.current.panels.map((panel) =>
+      resolvePanel(panel, pixelMode, container, rootFontSize)
+    );
 
-      const total = working[beforeIdx] + working[afterIdx];
-      const defBefore = resolvedPanels[beforeIdx].defaultSize;
-      const defAfter = resolvedPanels[afterIdx].defaultSize;
-      const defTotal = defBefore + defAfter;
-      const targetBefore = defTotal === 0 ? total / 2 : total * (defBefore / defTotal);
+    const total = working[beforeIdx] + working[afterIdx];
+    const defBefore = resolvedPanels[beforeIdx].defaultSize;
+    const defAfter = resolvedPanels[afterIdx].defaultSize;
+    const defTotal = defBefore + defAfter;
+    const targetBefore = defTotal === 0 ? total / 2 : total * (defBefore / defTotal);
 
-      const next = applyAdjacentOnly(
-        working,
-        resolvedPanels,
-        beforeIdx,
-        targetBefore - working[beforeIdx]
-      );
-      const encoded = encodeWorkingSizes(next, working, raw, pixelMode, container, rootFontSize);
-      emitCollapseTransitions(raw, encoded, working, next);
-      updateSizes(encoded);
-    });
+    const next = applyAdjacentOnly(
+      working,
+      resolvedPanels,
+      beforeIdx,
+      targetBefore - working[beforeIdx]
+    );
+    const encoded = encodeWorkingSizes(next, working, raw, pixelMode, container, rootFontSize);
+    emitCollapseTransitions(raw, encoded, working, next);
+    updateSizes(encoded);
+  };
 
-  const containerRefCallback: RefCallback<T | null> = ((node) => {
+  const containerRefCallback: RefCallback<T | null> = (node) => {
     containerRef.current = node;
     setContainerNode(() => node);
-  });
+  };
 
-  createEffect(() => {
+  createEffect(containerNode, (node) => {
     if (!pixelMode || typeof ResizeObserver === 'undefined') {
       return undefined;
     }
 
-    const node = containerNode();
     if (!node) {
       return undefined;
     }
@@ -914,10 +909,10 @@ export function useSplitter<T extends HTMLElement = any>(
     observer.observe(node);
     update();
 
-    onCleanup(() => {
+    return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
-    });
+    };
   });
 
   const handleRefCallbacks = { current: new Map<number, (node: HTMLElement | null) => void>() };
@@ -944,341 +939,321 @@ export function useSplitter<T extends HTMLElement = any>(
 
     documentControllerRef.current?.abort();
     documentControllerRef.current = null;
+    stopWatchingRef.current?.();
+    stopWatchingRef.current = null;
 
     optionsRef.current.onResizeEnd?.(finishedHandle, [...currentSizesRef.current]);
   };
 
-  const getHandleRefCallback = (
-    (handleIndex: number): RefCallback<HTMLElement> => {
-      if (handleRefCallbacks.current.has(handleIndex)) {
-        return handleRefCallbacks.current.get(handleIndex)!;
+  const getHandleRefCallback = (handleIndex: number): RefCallback<HTMLElement> => {
+    if (handleRefCallbacks.current.has(handleIndex)) {
+      return handleRefCallbacks.current.get(handleIndex)!;
+    }
+
+    const callback = (node: HTMLElement | null) => {
+      const existingController = handleElementControllers.current.get(handleIndex);
+      if (existingController) {
+        existingController.abort();
+        handleElementControllers.current.delete(handleIndex);
       }
 
-      const callback = (node: HTMLElement | null) => {
-        const existingController = handleElementControllers.current.get(handleIndex);
-        if (existingController) {
-          existingController.abort();
-          handleElementControllers.current.delete(handleIndex);
+      if (!node) {
+        if (internalStateRef.current.handleIndex === handleIndex) {
+          stopDragging();
         }
+        return;
+      }
 
-        if (!node) {
-          if (internalStateRef.current.handleIndex === handleIndex) {
-            stopDragging();
-          }
+      const elementController = new AbortController();
+      handleElementControllers.current.set(handleIndex, elementController);
+
+      const isDisabled = () =>
+        handleDisabled.get(handleIndex) === true || optionsRef.current.enabled === false;
+
+      const onPointerDown = (event: PointerEvent) => {
+        if (isDisabled()) {
+          return;
+        }
+        if (event.button !== 0) {
           return;
         }
 
-        const elementController = new AbortController();
-        handleElementControllers.current.set(handleIndex, elementController);
-
-        // Solid never calls refs with `null`. When the owner that bound this node is disposed,
-        // end a drag of this handle if the node was actually removed (a reactive spread re-binds
-        // the same, still-connected node on every update, which must not end the drag).
-        if (getOwner()) {
-          onCleanup(() => {
-            queueMicrotask(() => {
-              if (!node.isConnected && internalStateRef.current.handleIndex === handleIndex) {
-                stopDragging();
-              }
-            });
-          });
+        const container = containerRef.current;
+        if (!container) {
+          return;
         }
 
-        const isDisabled = () =>
-          handleDisabled.get(handleIndex) === true || optionsRef.current.enabled === false;
+        const opts = optionsRef.current;
+        const isHorizontal = (opts.orientation ?? 'horizontal') === 'horizontal';
+        const rect = container.getBoundingClientRect();
+        const containerSizePx = isHorizontal ? rect.width : rect.height;
+        const pointerPos = isHorizontal ? event.clientX : event.clientY;
+        const isPixelMode = detectPixelMode(opts);
+        const rootFontSize = getRootFontSize();
 
-        const onPointerDown = (event: PointerEvent) => {
-          if (isDisabled()) {
-            return;
-          }
-          if (event.button !== 0) {
-            return;
-          }
+        const s = internalStateRef.current;
+        s.isDragging = true;
+        s.handleIndex = handleIndex;
+        s.startPointer = pointerPos;
+        s.containerSize = containerSizePx;
+        s.rootFontSize = rootFontSize;
+        s.pixelMode = isPixelMode;
+        s.startRaw = [...currentSizesRef.current];
+        s.startSizes = resolveWorkingSizes(s.startRaw, isPixelMode, containerSizePx, rootFontSize);
 
-          const container = containerRef.current;
-          if (!container) {
-            return;
-          }
+        setActiveHandle(handleIndex);
+        // Solid never calls refs with `null`, so end the drag here when the handle is removed
+        stopWatchingRef.current?.();
+        stopWatchingRef.current = watchRemoval(node, stopDragging);
+        document.body.style.userSelect = 'none';
+        document.body.style.webkitUserSelect = 'none';
+        document.body.style.cursor = isHorizontal ? 'col-resize' : 'row-resize';
 
-          const opts = optionsRef.current;
-          const isHorizontal = (opts.orientation ?? 'horizontal') === 'horizontal';
-          const rect = container.getBoundingClientRect();
-          const containerSizePx = isHorizontal ? rect.width : rect.height;
-          const pointerPos = isHorizontal ? event.clientX : event.clientY;
-          const isPixelMode = detectPixelMode(opts);
-          const rootFontSize = getRootFontSize();
+        opts.onResizeStart?.(handleIndex);
 
-          const s = internalStateRef.current;
-          s.isDragging = true;
-          s.handleIndex = handleIndex;
-          s.startPointer = pointerPos;
-          s.containerSize = containerSizePx;
-          s.rootFontSize = rootFontSize;
-          s.pixelMode = isPixelMode;
-          s.startRaw = [...currentSizesRef.current];
-          s.startSizes = resolveWorkingSizes(
-            s.startRaw,
-            isPixelMode,
-            containerSizePx,
-            rootFontSize
-          );
+        documentControllerRef.current?.abort();
+        documentControllerRef.current = new AbortController();
+        const sig = documentControllerRef.current.signal;
 
-          setActiveHandle(handleIndex);
-          document.body.style.userSelect = 'none';
-          document.body.style.webkitUserSelect = 'none';
-          document.body.style.cursor = isHorizontal ? 'col-resize' : 'row-resize';
+        document.addEventListener('pointermove', onPointerMove, { signal: sig });
+        document.addEventListener('pointerup', onPointerUp, { signal: sig });
+        document.addEventListener('pointercancel', onPointerUp, { signal: sig });
+      };
 
-          opts.onResizeStart?.(handleIndex);
+      const flushResize = (pointerEvent: PointerEvent) => {
+        const s = internalStateRef.current;
+        if (!s.containerSize || isDisabled()) {
+          return;
+        }
+        const opts = optionsRef.current;
+        const isHorizontal = (opts.orientation ?? 'horizontal') === 'horizontal';
+        const isRtl = isHorizontal && opts.dir === 'rtl';
+        const pointerPos = isHorizontal ? pointerEvent.clientX : pointerEvent.clientY;
+        const pixelDelta = (isRtl ? -1 : 1) * (pointerPos - s.startPointer);
+        const delta = s.pixelMode ? pixelDelta : (pixelDelta / s.containerSize) * 100;
 
-          documentControllerRef.current?.abort();
-          documentControllerRef.current = new AbortController();
-          const sig = documentControllerRef.current.signal;
+        const resolvedPanels = opts.panels.map((panel) =>
+          resolvePanel(panel, s.pixelMode, s.containerSize, s.rootFontSize)
+        );
 
-          document.addEventListener('pointermove', onPointerMove, { signal: sig });
-          document.addEventListener('pointerup', onPointerUp, { signal: sig });
-          document.addEventListener('pointercancel', onPointerUp, { signal: sig });
-        };
+        const newSizes = applyConstraints(
+          s.startSizes,
+          resolvedPanels,
+          s.handleIndex,
+          delta,
+          opts.redistribute
+        );
 
-        const flushResize = (pointerEvent: PointerEvent) => {
-          const s = internalStateRef.current;
-          if (!s.containerSize || isDisabled()) {
-            return;
-          }
-          const opts = optionsRef.current;
-          const isHorizontal = (opts.orientation ?? 'horizontal') === 'horizontal';
-          const isRtl = isHorizontal && opts.dir === 'rtl';
-          const pointerPos = isHorizontal ? pointerEvent.clientX : pointerEvent.clientY;
-          const pixelDelta = (isRtl ? -1 : 1) * (pointerPos - s.startPointer);
-          const delta = s.pixelMode ? pixelDelta : (pixelDelta / s.containerSize) * 100;
+        const encoded = encodeWorkingSizes(
+          newSizes,
+          s.startSizes,
+          s.startRaw,
+          s.pixelMode,
+          s.containerSize,
+          s.rootFontSize
+        );
+        emitCollapseTransitions(
+          currentSizesRef.current,
+          encoded,
+          s.startSizes,
+          newSizes,
+          s.startRaw
+        );
+        currentSizesRef.current = encoded;
+        setCurrentSizes(encoded);
+      };
 
-          const resolvedPanels = opts.panels.map((panel) =>
-            resolvePanel(panel, s.pixelMode, s.containerSize, s.rootFontSize)
-          );
+      const onPointerMove = (event: PointerEvent) => {
+        const s = internalStateRef.current;
+        if (!s.isDragging) {
+          return;
+        }
 
-          const newSizes = applyConstraints(
-            s.startSizes,
-            resolvedPanels,
-            s.handleIndex,
-            delta,
-            opts.redistribute
-          );
-
-          const encoded = encodeWorkingSizes(
-            newSizes,
-            s.startSizes,
-            s.startRaw,
-            s.pixelMode,
-            s.containerSize,
-            s.rootFontSize
-          );
-          emitCollapseTransitions(
-            currentSizesRef.current,
-            encoded,
-            s.startSizes,
-            newSizes,
-            s.startRaw
-          );
-          currentSizesRef.current = encoded;
-          setCurrentSizes(encoded);
-        };
-
-        const onPointerMove = (event: PointerEvent) => {
-          const s = internalStateRef.current;
-          if (!s.isDragging) {
-            return;
-          }
-
-          cancelAnimationFrame(frameRef.current);
-          frameRef.current = requestAnimationFrame(() => {
-            flushResize(event);
-          });
-        };
-
-        const onPointerUp = (event: PointerEvent) => {
-          const s = internalStateRef.current;
-          if (!s.isDragging) {
-            return;
-          }
-
-          cancelAnimationFrame(frameRef.current);
+        cancelAnimationFrame(frameRef.current);
+        frameRef.current = requestAnimationFrame(() => {
           flushResize(event);
-
-          stopDragging();
-        };
-
-        node.addEventListener('pointerdown', onPointerDown, {
-          signal: elementController.signal,
         });
       };
 
-      handleRefCallbacks.current.set(handleIndex, callback);
-      return callback;
-    });
+      const onPointerUp = (event: PointerEvent) => {
+        const s = internalStateRef.current;
+        if (!s.isDragging) {
+          return;
+        }
 
-  const getHandleProps = (
-    (input: { index: number; disabled?: boolean }) => {
-      const { index } = input;
-      const disabled = !enabled || !!input.disabled;
-      handleDisabled.set(index, disabled);
-      // Disabling the handle that is being dragged ends the drag
-      if (disabled && internalStateRef.current.handleIndex === index) {
+        cancelAnimationFrame(frameRef.current);
+        flushResize(event);
+
         stopDragging();
-      }
-      const orient = orientation;
-      const rootFontSize = rootFontSizeRef.current;
-      const working = resolveWorkingSizes(currentSizes(), pixelMode, containerSize(), rootFontSize);
-      const resolvedPanels = panels.map((panel) =>
-        resolvePanel(panel, pixelMode, containerSize(), rootFontSize)
-      );
-      const beforeSize = working[index] ?? 0;
-      const beforePanel = resolvedPanels[index];
-
-      return {
-        ref: getHandleRefCallback(index),
-        role: 'separator' as const,
-        'aria-orientation': orient,
-        'aria-valuenow': Math.round(beforeSize),
-        'aria-valuemin': Math.round(getMin(beforePanel)),
-        'aria-valuemax': Math.round(getMax(beforePanel)),
-        'aria-disabled': disabled || undefined,
-        tabIndex: disabled ? -1 : 0,
-        onKeyDown: (event: KeyboardEvent) => {
-          if (disabled) {
-            return;
-          }
-
-          const isHorizontal = orient === 'horizontal';
-          const isRtl = dir === 'rtl';
-
-          const container = pixelMode ? containerSizeRef.current || measureContainer() : 0;
-          const liveRootFontSize = rootFontSizeRef.current;
-          const liveWorking = resolveWorkingSizes(
-            currentSizes(),
-            pixelMode,
-            container,
-            liveRootFontSize
-          );
-          const livePanels = panels.map((panel) =>
-            resolvePanel(panel, pixelMode, container, liveRootFontSize)
-          );
-          const liveBeforePanel = livePanels[index];
-          const liveAfterPanel = livePanels[index + 1];
-
-          let delta = 0;
-          const currentStep = resolveStep(
-            event.shiftKey ? shiftStep : step,
-            pixelMode,
-            container,
-            liveRootFontSize
-          );
-
-          switch (event.key) {
-            case 'ArrowLeft': {
-              if (!isHorizontal) {
-                return;
-              }
-              delta = isRtl ? currentStep : -currentStep;
-              break;
-            }
-            case 'ArrowRight': {
-              if (!isHorizontal) {
-                return;
-              }
-              delta = isRtl ? -currentStep : currentStep;
-              break;
-            }
-            case 'ArrowUp': {
-              if (isHorizontal) {
-                return;
-              }
-              delta = -currentStep;
-              break;
-            }
-            case 'ArrowDown': {
-              if (isHorizontal) {
-                return;
-              }
-              delta = currentStep;
-              break;
-            }
-            case 'Home': {
-              delta = -(liveWorking[index] - getMin(liveBeforePanel));
-              break;
-            }
-            case 'End': {
-              delta = getMax(liveBeforePanel) - liveWorking[index];
-              break;
-            }
-            case 'Enter': {
-              const beforeCollapsible = liveBeforePanel?.collapsible;
-              const afterCollapsible = liveAfterPanel?.collapsible;
-
-              if (beforeCollapsible && liveWorking[index] <= liveWorking[index + 1]) {
-                toggleCollapsePanel(index);
-                event.preventDefault();
-                return;
-              }
-              if (afterCollapsible) {
-                toggleCollapsePanel(index + 1);
-                event.preventDefault();
-                return;
-              }
-              if (beforeCollapsible) {
-                toggleCollapsePanel(index);
-                event.preventDefault();
-                return;
-              }
-              return;
-            }
-            default:
-              return;
-          }
-
-          event.preventDefault();
-
-          if (delta !== 0) {
-            const newSizes = applyConstraints(liveWorking, livePanels, index, delta, redistribute);
-            const raw = currentSizes();
-            const encoded = encodeWorkingSizes(
-              newSizes,
-              liveWorking,
-              raw,
-              pixelMode,
-              container,
-              liveRootFontSize
-            );
-            emitCollapseTransitions(raw, encoded, liveWorking, newSizes);
-            updateSizes(encoded);
-          }
-        },
-        onDblClick: () => {
-          if (disabled || !resetOnDoubleClick) {
-            return;
-          }
-          reset(index);
-        },
-        'data-active': activeHandle() === index || undefined,
-        'data-orientation': orient,
-        'data-index': index,
-        'data-disabled': disabled || undefined,
       };
-    });
 
-  createEffect(
-    () => () => {
-      documentControllerRef.current?.abort();
-      documentControllerRef.current = null;
-      handleElementControllers.current.forEach((controller) => controller.abort());
-      handleElementControllers.current.clear();
-      cancelAnimationFrame(frameRef.current);
+      node.addEventListener('pointerdown', onPointerDown, {
+        signal: elementController.signal,
+      });
+    };
 
-      if (internalStateRef.current.isDragging) {
-        internalStateRef.current.isDragging = false;
-        document.body.style.userSelect = '';
-        document.body.style.webkitUserSelect = '';
-        document.body.style.cursor = '';
-      }
-    });
+    handleRefCallbacks.current.set(handleIndex, callback);
+    return callback;
+  };
+
+  const getHandleProps = (input: { index: number; disabled?: boolean }) => {
+    const { index } = input;
+    const disabled = !enabled || !!input.disabled;
+    handleDisabled.set(index, disabled);
+    // Disabling the handle that is being dragged ends the drag
+    // (later, as this runs while the props are being computed, where nothing may be set)
+    if (disabled && internalStateRef.current.handleIndex === index) {
+      queueMicrotask(() => {
+        if (handleDisabled.get(index) && internalStateRef.current.handleIndex === index) {
+          stopDragging();
+        }
+      });
+    }
+    const orient = orientation;
+    const rootFontSize = rootFontSizeRef.current;
+    const working = resolveWorkingSizes(currentSizes(), pixelMode, containerSize(), rootFontSize);
+    const resolvedPanels = panels.map((panel) =>
+      resolvePanel(panel, pixelMode, containerSize(), rootFontSize)
+    );
+    const beforeSize = working[index] ?? 0;
+    const beforePanel = resolvedPanels[index];
+
+    return {
+      ref: getHandleRefCallback(index),
+      role: 'separator' as const,
+      'aria-orientation': orient,
+      'aria-valuenow': Math.round(beforeSize),
+      'aria-valuemin': Math.round(getMin(beforePanel)),
+      'aria-valuemax': Math.round(getMax(beforePanel)),
+      'aria-disabled': disabled ? 'true' : undefined,
+      tabIndex: disabled ? -1 : 0,
+      onKeyDown: (event: KeyboardEvent) => {
+        if (disabled) {
+          return;
+        }
+
+        const isHorizontal = orient === 'horizontal';
+        const isRtl = dir === 'rtl';
+
+        const container = pixelMode ? containerSizeRef.current || measureContainer() : 0;
+        const liveRootFontSize = rootFontSizeRef.current;
+        const liveWorking = resolveWorkingSizes(
+          currentSizesRef.current,
+          pixelMode,
+          container,
+          liveRootFontSize
+        );
+        const livePanels = panels.map((panel) =>
+          resolvePanel(panel, pixelMode, container, liveRootFontSize)
+        );
+        const liveBeforePanel = livePanels[index];
+        const liveAfterPanel = livePanels[index + 1];
+
+        let delta = 0;
+        const currentStep = resolveStep(
+          event.shiftKey ? shiftStep : step,
+          pixelMode,
+          container,
+          liveRootFontSize
+        );
+
+        switch (event.key) {
+          case 'ArrowLeft': {
+            if (!isHorizontal) {
+              return;
+            }
+            delta = isRtl ? currentStep : -currentStep;
+            break;
+          }
+          case 'ArrowRight': {
+            if (!isHorizontal) {
+              return;
+            }
+            delta = isRtl ? -currentStep : currentStep;
+            break;
+          }
+          case 'ArrowUp': {
+            if (isHorizontal) {
+              return;
+            }
+            delta = -currentStep;
+            break;
+          }
+          case 'ArrowDown': {
+            if (isHorizontal) {
+              return;
+            }
+            delta = currentStep;
+            break;
+          }
+          case 'Home': {
+            delta = -(liveWorking[index] - getMin(liveBeforePanel));
+            break;
+          }
+          case 'End': {
+            delta = getMax(liveBeforePanel) - liveWorking[index];
+            break;
+          }
+          case 'Enter': {
+            const beforeCollapsible = liveBeforePanel?.collapsible;
+            const afterCollapsible = liveAfterPanel?.collapsible;
+
+            if (beforeCollapsible && liveWorking[index] <= liveWorking[index + 1]) {
+              toggleCollapsePanel(index);
+              event.preventDefault();
+              return;
+            }
+            if (afterCollapsible) {
+              toggleCollapsePanel(index + 1);
+              event.preventDefault();
+              return;
+            }
+            if (beforeCollapsible) {
+              toggleCollapsePanel(index);
+              event.preventDefault();
+              return;
+            }
+            return;
+          }
+          default:
+            return;
+        }
+
+        event.preventDefault();
+
+        if (delta !== 0) {
+          const newSizes = applyConstraints(liveWorking, livePanels, index, delta, redistribute);
+          const raw = currentSizesRef.current;
+          const encoded = encodeWorkingSizes(
+            newSizes,
+            liveWorking,
+            raw,
+            pixelMode,
+            container,
+            liveRootFontSize
+          );
+          emitCollapseTransitions(raw, encoded, liveWorking, newSizes);
+          updateSizes(encoded);
+        }
+      },
+      onDblClick: () => {
+        if (disabled || !resetOnDoubleClick) {
+          return;
+        }
+        reset(index);
+      },
+      'data-active': activeHandle() === index ? 'true' : undefined,
+      'data-orientation': orient,
+      'data-index': index,
+      'data-disabled': disabled ? 'true' : undefined,
+    };
+  };
+
+  onSettled(() => () => {
+    stopDragging();
+    handleElementControllers.current.forEach((controller) => controller.abort());
+    handleElementControllers.current.clear();
+  });
 
   return {
     ref: containerRefCallback,

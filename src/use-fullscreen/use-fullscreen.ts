@@ -1,4 +1,4 @@
-import { createEffect, createSignal } from 'solid-js';
+import { createEffect, createSignal, untrack } from 'solid-js';
 
 function getFullscreenElement(): HTMLElement | null {
   const _document = window.document as any;
@@ -72,7 +72,10 @@ function addEvents(
 export function useFullscreen<T extends HTMLElement = any>() {
   const [fullscreen, setFullscreen] = createSignal<boolean>(false);
 
-  const [_ref, setRef] = createSignal<T>();
+  const [_ref, setRef] = createSignal<T | undefined>(undefined, { ownedWrite: true });
+
+  /** The whole page when no ref is used */
+  const getTarget = () => untrack(_ref) ?? (window.document.documentElement as T);
 
   const handleFullscreenChange = (event: Event) => {
     setFullscreen(event.target === getFullscreenElement());
@@ -88,7 +91,7 @@ export function useFullscreen<T extends HTMLElement = any>() {
 
   const toggle = async () => {
     if (!getFullscreenElement()) {
-      await enterFullScreen(_ref()!);
+      await enterFullScreen(getTarget());
     } else {
       await exitFullscreen();
     }
@@ -102,23 +105,11 @@ export function useFullscreen<T extends HTMLElement = any>() {
     }
   };
 
-  createEffect(() => {
-    if (!_ref() && window.document) {
-      setRef(_ => window.document.documentElement as T);
-      return addEvents(_ref()!, {
-        onFullScreen: handleFullscreenChange,
-        onError: handleFullscreenError,
-      });
-    }
-
-    if (_ref()) {
-      return addEvents(_ref()!, {
-        onFullScreen: handleFullscreenChange,
-        onError: handleFullscreenError,
-      });
-    }
-
-    return undefined;
+  createEffect(_ref, () => {
+    return addEvents(getTarget(), {
+      onFullScreen: handleFullscreenChange,
+      onError: handleFullscreenError,
+    });
   });
 
   return { ref: setRef, toggle, fullscreen } as const;

@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount } from 'solid-js';
+import { createSignal, onSettled } from 'solid-js';
 
 export interface UseOrientationOptions {
   /** Default angle value, used until the real can be retrieved
@@ -60,13 +60,13 @@ export function useOrientation({
     setOrientation({ angle: target?.angle || 0, type: target?.type || 'landscape-primary' });
   };
 
-  onMount(() => {
+  onSettled(() => {
     const screenOrientation = window.screen.orientation;
 
     if (screenOrientation) {
       setOrientation({ angle: screenOrientation.angle, type: screenOrientation.type });
       screenOrientation.addEventListener('change', handleOrientationChange);
-      onCleanup(() => screenOrientation.removeEventListener('change', handleOrientationChange));
+      return () => screenOrientation.removeEventListener('change', handleOrientationChange);
     }
   });
 

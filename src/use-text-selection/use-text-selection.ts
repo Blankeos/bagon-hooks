@@ -1,4 +1,4 @@
-import { Accessor, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
+import { Accessor, createMemo, createSignal, onSettled } from 'solid-js';
 
 /**
  * Tracks the current text selection (`window.getSelection()`).
@@ -8,9 +8,8 @@ import { Accessor, createMemo, createSignal, onCleanup, onMount } from 'solid-js
  * signal is used to force Solid to notify subscribers when the selection changes.
  */
 export function useTextSelection(): Accessor<Selection | null> {
-  const [selection, setSelection] = createSignal<Selection | null>(
-    typeof window !== 'undefined' ? window.getSelection() : null,
-  );
+  // Start with the server's value so hydration matches; the real one comes after mount
+  const [selection, setSelection] = createSignal<Selection | null>(null);
   const [version, setVersion] = createSignal(0);
 
   const handleSelectionChange = () => {
@@ -18,13 +17,13 @@ export function useTextSelection(): Accessor<Selection | null> {
     setVersion(v => v + 1);
   };
 
-  onMount(() => {
+  onSettled(() => {
     setSelection(window.getSelection());
     setVersion(v => v + 1);
     document.addEventListener('selectionchange', handleSelectionChange);
-    onCleanup(() => {
+    return () => {
       document.removeEventListener('selectionchange', handleSelectionChange);
-    });
+    };
   });
 
   // `equals: false` is required because `document.getSelection()` returns the
@@ -34,7 +33,6 @@ export function useTextSelection(): Accessor<Selection | null> {
       version();
       return selection();
     },
-    undefined,
     { equals: false },
   );
 }

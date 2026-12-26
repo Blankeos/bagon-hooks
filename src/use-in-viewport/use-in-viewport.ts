@@ -2,7 +2,7 @@ import { createSignal } from 'solid-js';
 
 export function useInViewport<T extends HTMLElement>() {
   let observer: IntersectionObserver | null = null;
-  const [inViewport, setInViewport] = createSignal(false);
+  const [inViewport, setInViewport] = createSignal(false, { ownedWrite: true });
 
   const ref = (node: T | null) => {
     if (typeof IntersectionObserver !== 'undefined') {

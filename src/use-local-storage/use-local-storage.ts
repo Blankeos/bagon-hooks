@@ -1,6 +1,7 @@
 // ./create-storage.ts
 
-import { Accessor, createEffect, createSignal, on, onCleanup, onMount } from 'solid-js';
+import { Accessor, createEffect, onSettled, untrack } from 'solid-js';
+import { createValueSignal } from '../utils/create-value-signal';
 import {
   _createStorageHandler,
   _deserializeJSON,
@@ -48,30 +49,28 @@ export function createStorage<T>(type: StorageType, hookName: string) {
       return storageValue !== null ? deserialize(storageValue) : (defaultValue as T);
     };
 
-    const [value, setValue] = createSignal<T>(readStorageValue(getInitialValueInEffect));
+    const [value, setValue] = createValueSignal(
+      untrack(() => readStorageValue(getInitialValueInEffect)),
+    );
 
     const setStorageValue = (val: T | ((prevState: T) => T)) => {
-      if (val instanceof Function) {
-        setValue(current => {
-          const result = val(current);
-          setItem(getKey(), serialize(result));
-          window.dispatchEvent(new CustomEvent(eventName, { detail: { key: getKey(), value: result } }));
-          return result;
-        });
-      } else {
-        setItem(getKey(), serialize(val));
-        window.dispatchEvent(new CustomEvent(eventName, { detail: { key: getKey(), value: val } }));
-        setValue(val as any);
-      }
+      // The updater gets the latest value, even when it was set earlier in the same tick
+      const result = setValue(current => (val instanceof Function ? val(current) : val));
+      setItem(getKey(), serialize(result));
+      window.dispatchEvent(
+        new CustomEvent(eventName, { detail: { key: getKey(), value: result } }),
+      );
     };
 
     const removeStorageValue = () => {
       removeItem(getKey());
-      window.dispatchEvent(new CustomEvent(eventName, { detail: { key: getKey(), value: defaultValue } }));
+      window.dispatchEvent(
+        new CustomEvent(eventName, { detail: { key: getKey(), value: defaultValue } }),
+      );
     };
 
     // (Replaced useWindowEvent with this)
-    onMount(() => {
+    onSettled(() => {
       // 1. Storage Event
       const storageListener = (event: StorageEvent) => {
         if (event.storageArea !== window[type]) return;
@@ -80,7 +79,7 @@ export function createStorage<T>(type: StorageType, hookName: string) {
         if (event.key === null) {
           setValue(() => defaultValue as T);
         } else if (event.key === getKey()) {
-          setValue(deserialize(event.newValue ?? undefined) as any);
+          setValue(() => deserialize(event.newValue ?? undefined));
         }
       };
       window.addEventListener('storage', storageListener);
@@ -88,30 +87,28 @@ export function createStorage<T>(type: StorageType, hookName: string) {
       // 2. Custom Event (So the stored value is reactive)
       const customEventListener = (event: any) => {
         if (event.detail.key === getKey()) {
-          setValue(event.detail.value);
+          setValue(() => event.detail.value);
         }
       };
       window.addEventListener(eventName, customEventListener);
 
-      onCleanup(() => {
+      return () => {
         window.removeEventListener('storage', storageListener);
         window.removeEventListener(eventName, customEventListener);
-      });
+      };
     });
 
-    createEffect(() => {
-      if (defaultValue !== undefined && value() === undefined) {
+    createEffect(value, current => {
+      if (defaultValue !== undefined && current === undefined) {
         setStorageValue(defaultValue);
       }
     });
 
     // Runs on mount and whenever the key changes
-    createEffect(
-      on(getKey, () => {
-        const val = readStorageValue();
-        val !== undefined ? setStorageValue(val) : setValue(() => val);
-      }),
-    );
+    createEffect(getKey, () => {
+      const val = readStorageValue();
+      val !== undefined ? setStorageValue(val) : setValue(() => val);
+    });
 
     return [
       () => (value() === undefined ? (defaultValue as T) : value()),

@@ -3,7 +3,6 @@ import { ExampleBase } from '../example-base';
 import Code from './use-interval.code.mdx';
 
 import { createSignal } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 
 export function UseIntervalExample() {
   const [seconds, setSeconds] = createSignal(0);
@@ -16,14 +15,11 @@ export function UseIntervalExample() {
     { autoInvoke: true },
   );
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   return (
     <ExampleBase
       title="useInterval"
       description="Calls function with a given interval"
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-x-3 gap-y-3 rounded-md border p-3 py-10 text-center">
         <p class="text-xl font-medium">Page loaded {seconds()} seconds ago.</p>

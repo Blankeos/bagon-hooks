@@ -2,14 +2,9 @@ import { useInputState } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-input-state.code.mdx';
 
-import { useMDXComponents } from 'solid-jsx';
-
 export function UseInputStateExample() {
   const [input, handleInput] = useInputState('');
   const [checkbox, handleCheckbox] = useInputState(false);
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
 
   return (
     <ExampleBase
@@ -23,7 +18,7 @@ export function UseInputStateExample() {
           `bind:checked`
         </>
       }
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-x-1 gap-y-2 rounded-md border p-3 py-10 text-center text-sm">
         <pre class="rounded bg-neutral-200 p-1 text-xs">

@@ -4,7 +4,6 @@ import Code from './use-favicon.code.mdx';
 
 import { IconSolidJS, IconX } from 'dev/icons';
 import { createSignal } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 
 /** Improved Bagon implementation - You can choose to set it when you want. */
 export function UseFaviconExample() {
@@ -21,14 +20,11 @@ export function UseFaviconExample() {
     setFavicon('https://docs.solidjs.com/favicon.svg');
   };
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   return (
     <ExampleBase
       title="useFavicon"
       description="Appends <link /> element to head component with given favicon url. The hook is not called during server side rendering."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="relative flex h-full w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-md border p-3 py-10 text-center text-sm">
         <IconSolidJS

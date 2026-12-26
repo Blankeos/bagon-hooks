@@ -1,4 +1,4 @@
-import { Accessor, createSignal, onCleanup, onMount } from 'solid-js';
+import { Accessor, createSignal, onSettled } from 'solid-js';
 
 export interface UseWindowScrollPosition {
   x: number;
@@ -7,12 +7,6 @@ export interface UseWindowScrollPosition {
 
 export type UseWindowScrollTo = (position: Partial<UseWindowScrollPosition>) => void;
 export type UseWindowScrollReturnValue = [Accessor<UseWindowScrollPosition>, UseWindowScrollTo];
-
-function getScrollPosition(): UseWindowScrollPosition {
-  return typeof window !== 'undefined'
-    ? { x: window.scrollX, y: window.scrollY }
-    : { x: 0, y: 0 };
-}
 
 function scrollTo({ x, y }: Partial<UseWindowScrollPosition>) {
   if (typeof window === 'undefined') return;
@@ -35,19 +29,20 @@ function scrollTo({ x, y }: Partial<UseWindowScrollPosition>) {
  * Listens to `scroll` and `resize` on `window`.
  */
 export function useWindowScroll(): UseWindowScrollReturnValue {
-  const [position, setPosition] = createSignal<UseWindowScrollPosition>(getScrollPosition());
+  // Start with the server's value so hydration matches; the real one comes after mount
+  const [position, setPosition] = createSignal<UseWindowScrollPosition>({ x: 0, y: 0 });
 
-  const update = () => setPosition(getScrollPosition());
+  const update = () => setPosition({ x: window.scrollX, y: window.scrollY });
 
-  onMount(() => {
+  onSettled(() => {
     update();
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update, { passive: true });
 
-    onCleanup(() => {
+    return () => {
       window.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
-    });
+    };
   });
 
   return [position, scrollTo];

@@ -1,4 +1,4 @@
-import { createRoot, createSignal } from 'solid-js';
+import { createRoot, createSignal, flush } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   getHotkeyHandler,
@@ -25,6 +25,8 @@ function run<T>(fn: () => T): { result: T; dispose: () => void } {
     dispose = d;
     return fn();
   });
+  // Runs the effects, like a mount does
+  flush();
   return { result, dispose };
 }
 
@@ -58,11 +60,13 @@ describe('useFocusWithin', () => {
     const container = document.getElementById('c')!;
     result.ref(container);
     container.dispatchEvent(new FocusEvent('focusin'));
+    flush();
     expect(result.focused()).toBe(true);
     // related target is an SVG element (a Node, but not an HTMLElement) inside the container
     container.dispatchEvent(
       new FocusEvent('focusout', { relatedTarget: document.getElementById('s') as any }),
     );
+    flush();
     expect(result.focused()).toBe(true);
     expect(onBlur).not.toHaveBeenCalled();
     dispose();
@@ -79,8 +83,10 @@ describe('useMove', () => {
     result.ref(el);
     return Promise.resolve().then(() => {
       el.dispatchEvent(new MouseEvent('mousedown', { cancelable: true }));
+      flush();
       expect(result.active()).toBe(true);
       document.dispatchEvent(new Event('touchcancel'));
+      flush();
       expect(result.active()).toBe(false);
       dispose();
     });
@@ -106,6 +112,7 @@ describe('useIntersection', () => {
       { isIntersecting: false, id: 1 },
       { isIntersecting: true, id: 2 },
     ]);
+    flush();
     expect((result.entry() as any).id).toBe(2);
     dispose();
   });
@@ -124,6 +131,7 @@ describe('useOrientation', () => {
     const { result, dispose } = run(() =>
       useOrientation({ defaultAngle: 180, getInitialValueInEffect: false }),
     );
+    flush();
     expect(result()).toEqual({ angle: 90, type: 'portrait-primary' });
     expect(listeners.size).toBe(1);
     dispose();
@@ -204,6 +212,7 @@ describe('useClickOutside', () => {
     outside.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     expect(handler).not.toHaveBeenCalled();
     setEnabled(true);
+    flush();
     await Promise.resolve();
     // capture phase: fires even when propagation is stopped on the target
     outside.addEventListener('mousedown', e => e.stopPropagation());
@@ -219,8 +228,11 @@ describe('useCollapse', () => {
     frames.length = 0;
     vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
   });
-  const flush = () => {
-    while (frames.length) frames.shift()!(0);
+  const runFrames = () => {
+    while (frames.length) {
+      frames.shift()!(0);
+      flush();
+    }
   };
 
   for (const [name, hook] of [
@@ -238,8 +250,10 @@ describe('useCollapse', () => {
       result.getCollapseProps().ref(el);
       // toggle back before the first frame fires
       setExpanded(true);
+      flush();
       setExpanded(false);
       flush();
+      runFrames();
       // the expand frames are stale and must not run (no 'entering'/'exiting' leftovers)
       expect(result.state()).toBe('exited');
       expect(onTransitionEnd).toHaveBeenCalledTimes(1);
@@ -256,12 +270,15 @@ describe('useCollapse', () => {
       );
       result.getCollapseProps().ref(el);
       setExpanded(true);
-      flush(); // jsdom has no layout: scrollHeight/scrollWidth === 0
+      flush();
+      runFrames(); // jsdom has no layout: scrollHeight/scrollWidth === 0
+      flush();
       // transitionend would never fire for a 0 -> 0 transition
       expect(result.state()).toBe('entered');
       expect(onTransitionEnd).toHaveBeenCalledTimes(1);
       setExpanded(false);
       flush();
+      runFrames();
       expect(result.state()).toBe('exited');
       expect(onTransitionEnd).toHaveBeenCalledTimes(2);
       dispose();
@@ -401,6 +418,7 @@ describe('useMask', () => {
 
   it('accepts + and - in the # token', () => {
     const { input, mask, dispose } = mount({ mask: '#99' }, '-12');
+    flush();
     expect(input.value).toBe('-12');
     expect(mask.value()).toBe('-12');
     dispose();
@@ -420,15 +438,18 @@ describe('useRovingIndex', () => {
       useRovingIndex({ total: 4, isItemDisabled: i => i === 0, onFocusChange }),
     );
     const tabs = () => [0, 1, 2, 3].map(i => result.getItemProps({ index: i }).tabIndex);
+    flush();
     expect(tabs()).toEqual([-1, 0, -1, -1]);
     result
       .getItemProps({ index: 1 })
       .onKeyDown(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    flush();
     expect(result.focusedIndex()).toBe(2);
     // wraps and skips the disabled item
     result
       .getItemProps({ index: 3 })
       .onKeyDown(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    flush();
     expect(result.focusedIndex()).toBe(1);
     expect(onFocusChange).toHaveBeenCalledWith(1);
     dispose();
@@ -442,6 +463,7 @@ describe('useRovingIndex', () => {
     result
       .getItemProps({ index: 0 })
       .onKeyDown(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+    flush();
     expect(index()).toBe(3);
     expect(result.focusedIndex()).toBe(3);
     dispose();
@@ -450,6 +472,7 @@ describe('useRovingIndex', () => {
     list.result
       .getItemProps({ index: 0 })
       .onKeyDown(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    flush();
     expect(list.result.focusedIndex()).toBe(0);
     list.dispose();
   });
@@ -473,6 +496,7 @@ describe('useScroller', () => {
     const { result, dispose } = run(() => useScroller({ scrollAmount: 50, onScrollStateChange }));
     result.ref(el);
     await Promise.resolve();
+    flush();
     expect(result.canScrollStart()).toBe(false);
     expect(result.canScrollEnd()).toBe(true);
     expect(onScrollStateChange).toHaveBeenCalledWith({ canScrollStart: false, canScrollEnd: true });
@@ -481,8 +505,10 @@ describe('useScroller', () => {
     result.scrollStart();
     expect(el.scrollBy).toHaveBeenCalledWith({ left: -50, behavior: 'smooth' });
     result.dragHandlers.onMouseDown(new MouseEvent('mousedown'));
+    flush();
     expect(result.isDragging()).toBe(true);
     result.dragHandlers.onMouseUp();
+    flush();
     expect(result.isDragging()).toBe(false);
     dispose();
   });

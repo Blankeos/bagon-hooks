@@ -1,12 +1,12 @@
-import { onCleanup, onMount } from 'solid-js';
+import { onSettled } from 'solid-js';
 
 /**
  * Calls `onPageLeave` when the mouse leaves the document.
  */
 export function usePageLeave(onPageLeave: () => void) {
-  onMount(() => {
+  onSettled(() => {
     const handler = () => onPageLeave();
     document.documentElement.addEventListener('mouseleave', handler);
-    onCleanup(() => document.documentElement.removeEventListener('mouseleave', handler));
+    return () => document.documentElement.removeEventListener('mouseleave', handler);
   });
 }

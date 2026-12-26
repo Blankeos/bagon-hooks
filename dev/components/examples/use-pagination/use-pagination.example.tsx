@@ -30,11 +30,13 @@ export function UsePaginationExample() {
                 fallback={<span class="px-2 text-xs text-neutral-500">...</span>}
               >
                 <button
-                  class="rounded-md px-2 py-1 text-sm transition active:scale-90"
-                  classList={{
-                    'bg-primary text-white': page === pagination.active(),
-                    border: page !== pagination.active(),
-                  }}
+                  class={[
+                    'rounded-md px-2 py-1 text-sm transition active:scale-90',
+                    {
+                      'bg-primary text-white': page === pagination.active(),
+                      border: page !== pagination.active(),
+                    },
+                  ]}
                   onClick={() => pagination.setPage(page as number)}
                 >
                   {page}

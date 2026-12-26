@@ -2,19 +2,14 @@ import { randomId, useHash } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-hash.code.mdx';
 
-import { useMDXComponents } from 'solid-jsx';
-
 export function UseHashExample() {
   const [hash, setHash] = useHash();
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
 
   return (
     <ExampleBase
       title="useHash"
       description="A hook that allows you to get and set the hash value of the current URL like a signal."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center">
         <button

@@ -2,19 +2,14 @@ import { useWindowScroll } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-window-scroll.code.mdx';
 
-import { useMDXComponents } from 'solid-jsx';
-
 export function UseWindowScrollExample() {
   const [position, scrollTo] = useWindowScroll();
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
 
   return (
     <ExampleBase
       title="useWindowScroll"
       description="Reactive window scroll position with a smooth scrollTo helper."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center text-sm">
         <pre class="rounded-md border bg-neutral-100 p-3 px-5 text-left text-xs">

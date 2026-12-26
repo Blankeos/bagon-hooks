@@ -1,12 +1,9 @@
 import { createSignal, For } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 import { useScrollSpy } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-scroll-spy.code.mdx';
 
 export function UseScrollSpyExample() {
-  // @ts-ignore
-  const components: any = useMDXComponents();
   const [scrollRef, setScrollRef] = createSignal<HTMLDivElement | null>(null);
 
   const spy = useScrollSpy({
@@ -19,7 +16,7 @@ export function UseScrollSpyExample() {
     <ExampleBase
       title="useScrollSpy"
       description="Highlights the active heading inside a local scroll container (last heading with top <= offset)."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-64 w-full overflow-hidden rounded-md border text-left text-sm">
         <nav class="w-36 shrink-0 space-y-1 overflow-y-auto border-r bg-neutral-50 p-2">
@@ -27,11 +24,13 @@ export function UseScrollSpyExample() {
             {(heading, index) => (
               <button
                 type="button"
-                class="block w-full rounded px-2 py-1 text-left text-xs transition"
-                classList={{
-                  'bg-primary text-white': spy.active() === index(),
-                  'hover:bg-neutral-200': spy.active() !== index(),
-                }}
+                class={[
+                  'block w-full rounded px-2 py-1 text-left text-xs transition',
+                  {
+                    'bg-primary text-white': spy.active() === index(),
+                    'hover:bg-neutral-200': spy.active() !== index(),
+                  },
+                ]}
                 onClick={() => spy.scrollTo(index())}
               >
                 {heading.value}
@@ -55,8 +54,8 @@ export function UseScrollSpyExample() {
               Setup
             </h2>
             <p class="text-neutral-600">
-              Pass a local `scrollHost` and scope the selector to headings inside `.spy-demo`.
-              Nav clicks use `spy.scrollTo(index)` so only the host scrolls.
+              Pass a local `scrollHost` and scope the selector to headings inside `.spy-demo`. Nav
+              clicks use `spy.scrollTo(index)` so only the host scrolls.
             </p>
           </section>
           <section>

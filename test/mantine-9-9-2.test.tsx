@@ -1,6 +1,14 @@
-import { createEffect, createRoot, createSignal, For, onMount, Show, type JSX } from 'solid-js';
-import { createStore } from 'solid-js/store';
-import { render as solidRender } from 'solid-js/web';
+import { render as solidRender, type JSX } from '@solidjs/web';
+import {
+  createEffect,
+  createRoot,
+  createSignal,
+  createStore,
+  flush,
+  For,
+  onSettled,
+  Show,
+} from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   generatePattern,
@@ -22,15 +30,18 @@ function render(ui: () => JSX.Element) {
   const host = document.createElement('div');
   document.body.appendChild(host);
   const dispose = solidRender(ui, host);
+  flush();
   disposers.push(dispose);
   return dispose;
 }
 
 function run<T>(fn: () => T): T {
-  return createRoot(dispose => {
+  const result = createRoot(dispose => {
     disposers.push(dispose);
     return fn();
   });
+  flush();
+  return result;
 }
 
 const screen = {
@@ -114,18 +125,22 @@ describe('use-list-state: index type', () => {
   it('passes a non-optional index to apply and applyWhere', () => {
     const [list, handlers] = run(() => useListState([1, 2, 3]));
     handlers.apply((item, index) => item * index);
+    flush();
     expect(list()).toEqual([0, 2, 6]);
     handlers.applyWhere(
       item => item > 0,
       (item, index) => item + index,
     );
+    flush();
     expect(list()).toEqual([0, 3, 8]);
   });
 });
 
 describe('use-local-storage: storage cleared by another document', () => {
-  const clear = (storageArea: Storage) =>
+  const clear = (storageArea: Storage) => {
     window.dispatchEvent(new StorageEvent('storage', { storageArea, key: null }));
+    flush();
+  };
 
   it.each([
     ['localStorage', useLocalStorage],
@@ -156,7 +171,10 @@ describe('use-local-storage: storage cleared by another document', () => {
       }),
     );
     for (const name of ['edited', 'edited again']) {
-      setStore('user', 'name', name);
+      setStore(draft => {
+        draft.user.name = name;
+      });
+      flush();
       expect(store.user.name).toBe(name);
       localStorage.clear();
       clear(localStorage);
@@ -189,6 +207,7 @@ describe('use-set: intersection', () => {
     other.set(4, 'four');
     expect([...set.intersection(other)]).toEqual([1, 3]);
     set.add(4);
+    flush();
     expect([...set.intersection(other)]).toEqual([3, 1, 4]);
   });
 
@@ -232,7 +251,7 @@ describe('use-focus-trap: initial focus', () => {
 
   it('focuses the trap itself when it is focusable and has data-autofocus', () => {
     render(() => (
-      <div ref={useFocusTrap()} data-testid="trap" tabIndex={-1} data-autofocus>
+      <div ref={useFocusTrap()} data-testid="trap" tabindex={-1} data-autofocus>
         <input />
       </div>
     ));
@@ -277,6 +296,7 @@ describe('use-focus-trap: initial focus', () => {
     ));
     screen.getByTestId('edit').focus();
     setActive(true);
+    flush();
     vi.runOnlyPendingTimers();
     expect(document.activeElement).toBe(screen.getByTestId('input'));
   });
@@ -308,6 +328,7 @@ describe('use-mask', () => {
     input.focus();
     input.blur();
     expect(input.value).toBe('');
+    flush();
     expect(mask.value()).toBe('');
   });
 
@@ -318,6 +339,7 @@ describe('use-mask', () => {
     expect(input.value).toBe('(555) 123-4567 x____');
     input.blur();
     expect(input.value).toBe('(555) 123-4567');
+    flush();
     expect(mask.value()).toBe('(555) 123-4567');
 
     input.focus();
@@ -326,6 +348,7 @@ describe('use-mask', () => {
     type('12');
     input.blur();
     expect(input.value).toBe('(555) 123-4567 x12');
+    flush();
     expect(mask.rawValue()).toBe('555123456712');
   });
 
@@ -339,6 +362,7 @@ describe('use-mask', () => {
     type(digits);
     input.blur();
     expect(input.value).toBe(expected);
+    flush();
     expect(mask.value()).toBe(expected);
   });
 
@@ -352,6 +376,7 @@ describe('use-mask', () => {
     if (via === 'paste') paste('5');
     else setValue('3782 822463 10005');
     expect(input.value).toBe('3782 822463 10005');
+    flush();
     expect(mask.rawValue()).toBe('378282246310005');
     expect(input.selectionStart).toBe(input.value.length);
 
@@ -359,6 +384,7 @@ describe('use-mask', () => {
     if (via === 'paste') paste('4111111111111111');
     else setValue('4111111111111111');
     expect(input.value).toBe('4111 1111 1111 1111');
+    flush();
     expect(mask.rawValue()).toBe('4111111111111111');
   });
 
@@ -370,6 +396,7 @@ describe('use-mask', () => {
     input.focus();
     paste('7123456789');
     expect(input.value).toBe('+44 7123 456789');
+    flush();
     expect(mask.rawValue()).toBe('7123456789');
   });
 
@@ -380,6 +407,7 @@ describe('use-mask', () => {
     });
     input.focus();
     paste('1234-5678');
+    flush();
     expect(mask.rawValue()).toBe('12345678');
   });
 
@@ -426,7 +454,7 @@ describe('use-floating-window', () => {
   type Options = Parameters<typeof useFloatingWindow>[0] & { visible?: boolean };
 
   function mount(initial: Options = {}) {
-    const [options, setOptions] = createStore<Options>({
+    const [options, setStore] = createStore<Options>({
       visible: true,
       initialPosition: { left: 10, top: 20 },
       ...initial,
@@ -440,6 +468,12 @@ describe('use-floating-window', () => {
         </Show>
       );
     });
+    // What an app does: the change lands after the current tick
+    const setOptions = (next: Options) => {
+      setStore(draft => {
+        Object.assign(draft, next);
+      });
+    };
     return { setOptions, dispose, state };
   }
 
@@ -449,12 +483,14 @@ describe('use-floating-window', () => {
     mouse(target, 'mousedown');
     mouse(document, 'mousemove', { clientX: 80, clientY: 30 });
     setOptions({ constrainToViewport: true, constrainOffset: 40, axis: 'y' });
+    flush();
     expect(state.isDragging()).toBe(true);
     expect([target.style.left, target.style.top]).toEqual(['80px', '40px']);
     mouse(document, 'mousemove', { clientX: 120, clientY: 90 });
     expect([target.style.left, target.style.top]).toEqual(['80px', '90px']);
     mouse(document, 'mouseup');
     setOptions({ initialPosition: { left: 0, top: 0 } });
+    flush();
     expect([target.style.left, target.style.top]).toEqual(['80px', '90px']);
   });
 
@@ -467,8 +503,8 @@ describe('use-floating-window', () => {
     expect(document.body.style.userSelect).toBe('none');
     if (action === 'unmount') dispose();
     else if (action === 'release') mouse(document, 'mouseup');
-    else if (action === 'disable') setOptions('enabled', false);
-    else setOptions('visible', false);
+    else if (action === 'disable') setOptions({ enabled: false });
+    else setOptions({ visible: false });
     await settle();
 
     expect(state.isDragging()).toBe(false);
@@ -492,8 +528,8 @@ describe('use-floating-window', () => {
     const onPositionChange = vi.fn();
     const stop = () => {
       if (action === 'unmount') dispose();
-      else if (action === 'disable') setOptions('enabled', false);
-      else setOptions('visible', false);
+      else if (action === 'disable') setOptions({ enabled: false });
+      else setOptions({ visible: false });
     };
     const { setOptions, dispose, state } = mount({
       onPositionChange,
@@ -504,8 +540,8 @@ describe('use-floating-window', () => {
       onDragEnd: () => calls.push('end'),
     });
     run(() =>
-      createEffect(() => {
-        if (state.isDragging() && source === 'isDragging') stop();
+      createEffect(state.isDragging, dragging => {
+        if (dragging && source === 'isDragging') stop();
       }),
     );
 
@@ -528,14 +564,39 @@ describe('use-floating-window', () => {
     expect(document.body.style.userSelect).toBe('text');
   });
 
+  it.each(['disable', 'detach', 'unmount'])(
+    'lets the callbacks set signals when the drag ends on %s',
+    async action => {
+      const [status, setStatus] = createSignal('idle');
+      const { setOptions, dispose, state } = mount({
+        onDragStart: () => {
+          setStatus('dragging');
+          // Applies the drag start right away, before the handler is done
+          flush();
+        },
+        onDragEnd: () => setStatus('ended'),
+      });
+      mouse(screen.getByTestId('window'), 'mousedown');
+      expect([state.isDragging(), status()]).toEqual([true, 'dragging']);
+
+      if (action === 'unmount') dispose();
+      else if (action === 'disable') setOptions({ enabled: false });
+      else setOptions({ visible: false });
+      await settle();
+      expect([state.isDragging(), status()]).toEqual([false, 'ended']);
+    },
+  );
+
   it('positions and drags an element that is shown again', async () => {
     const { setOptions, state } = mount();
-    setOptions('visible', false);
+    setOptions({ visible: false });
     await settle();
-    setOptions('visible', true);
+    setOptions({ visible: true });
+    flush();
     const target = screen.getByTestId('window');
     expect([target.style.left, target.style.top]).toEqual(['10px', '20px']);
     mouse(target, 'mousedown');
+    flush();
     expect(state.isDragging()).toBe(true);
   });
 
@@ -559,7 +620,7 @@ describe('use-floating-window', () => {
   it('preserves a position set on mount', () => {
     render(() => {
       const { ref, setPosition } = useFloatingWindow({ initialPosition: { left: 10, top: 20 } });
-      onMount(() => setPosition({ left: 90 }));
+      onSettled(() => setPosition({ left: 90 }));
       return <div ref={ref} data-testid="window" />;
     });
     const { left, top } = screen.getByTestId('window').style;
@@ -673,7 +734,7 @@ describe.each(['nearest', 'equal'] as const)(
         '95px',
       );
       fireEvent.keyDown(handle, { key: 'ArrowRight' });
-      const [fixed, first, second] = onSizeChange.mock.calls[0][0];
+      const [fixed, first, second] = onSizeChange.mock.calls[0]![0];
       expect(fixed).toBe('995px');
       expect(first + second).toBeGreaterThanOrEqual(1);
     });

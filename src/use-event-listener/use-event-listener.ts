@@ -10,18 +10,12 @@ import { onCleanup } from 'solid-js';
  * <button ref={ref}>Click</button>
  * ```
  */
-export function useEventListener<
-  K extends keyof HTMLElementEventMap,
-  T extends HTMLElement = any,
->(
+export function useEventListener<K extends keyof HTMLElementEventMap, T extends HTMLElement = any>(
   type: K,
   listener: (this: T, ev: HTMLElementEventMap[K]) => any,
   options?: boolean | AddEventListenerOptions,
 ): (el: T | null) => void;
-export function useEventListener<
-  K extends keyof SVGElementEventMap,
-  T extends SVGElement = any,
->(
+export function useEventListener<K extends keyof SVGElementEventMap, T extends SVGElement = any>(
   type: K,
   listener: (this: T, ev: SVGElementEventMap[K]) => any,
   options?: boolean | AddEventListenerOptions,

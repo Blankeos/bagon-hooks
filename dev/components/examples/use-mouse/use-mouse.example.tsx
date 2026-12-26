@@ -2,19 +2,14 @@ import { useMouse } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-mouse.code.mdx';
 
-import { useMDXComponents } from 'solid-jsx';
-
 export function UseMouseExample() {
   const { ref, position } = useMouse();
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
 
   return (
     <ExampleBase
       title="useMouse"
       description="Returns the current mouse position and an optional ref to the element that is being tracked."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-4 gap-x-1 rounded-md border p-3 py-10 text-center text-sm">
         <div

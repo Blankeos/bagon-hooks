@@ -137,7 +137,7 @@ export function getHotkeyHandler(hotkeys: HotkeyItem[]) {
 // ===========================================================================
 // The hook
 // ===========================================================================
-import { createEffect, onCleanup } from 'solid-js';
+import { onSettled } from 'solid-js';
 
 export type HotkeyItem = [string, (event: KeyboardEvent) => void, HotkeyItemOptions?];
 
@@ -169,7 +169,7 @@ export function useHotkeys(
   tagsToIgnore: string[] = ['INPUT', 'TEXTAREA', 'SELECT'],
   triggerOnContentEditable = false,
 ) {
-  createEffect(() => {
+  onSettled(() => {
     const keydownListener = (event: KeyboardEvent) => {
       hotkeys.forEach(([hotkey, handler, options]) => {
         const { preventDefault = true, usePhysicalKeys = false } = options || {};
@@ -189,6 +189,6 @@ export function useHotkeys(
 
     document.documentElement.addEventListener('keydown', keydownListener);
 
-    onCleanup(() => document.documentElement.removeEventListener('keydown', keydownListener));
+    return () => document.documentElement.removeEventListener('keydown', keydownListener);
   });
 }

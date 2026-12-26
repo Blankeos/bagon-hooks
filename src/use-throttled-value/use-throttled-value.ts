@@ -1,4 +1,5 @@
-import { Accessor, createEffect, createSignal, on } from 'solid-js';
+import { Accessor, createEffect, untrack } from 'solid-js';
+import { createValueSignal } from '../utils/create-value-signal';
 import { useThrottledCallback } from '../use-throttled-callback/use-throttled-callback';
 
 /**
@@ -8,17 +9,15 @@ import { useThrottledCallback } from '../use-throttled-callback/use-throttled-ca
  * @param wait Throttle wait time in ms
  */
 export function useThrottledValue<T = any>(value: Accessor<T>, wait: number): Accessor<T> {
-  const [throttled, setThrottled] = createSignal(value());
+  const [throttled, setThrottled] = createValueSignal(untrack(value));
 
   const throttledSetValue = useThrottledCallback((next: T) => {
     setThrottled(_ => next);
   }, wait);
 
-  createEffect(
-    on(value, () => {
-      throttledSetValue(value());
-    }),
-  );
+  createEffect(value, next => {
+    throttledSetValue(next);
+  });
 
   return throttled;
 }
