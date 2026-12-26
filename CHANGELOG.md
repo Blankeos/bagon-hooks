@@ -1,5 +1,30 @@
 # bagon-hooks
 
+## 0.0.12
+
+### Patch Changes
+
+- [#21](https://github.com/Blankeos/bagon-hooks/pull/21) [`c677ccc`](https://github.com/Blankeos/bagon-hooks/commit/c677ccc0e225f4ed4a85ac30122cb6dae5157c98) Thanks [@Blankeos](https://github.com/Blankeos)! - fix: `useCountdown` never ends early. A busy page could finish it up to half a tick too soon. Now it waits for the real end.
+
+- [#16](https://github.com/Blankeos/bagon-hooks/pull/16) [`d0b38e7`](https://github.com/Blankeos/bagon-hooks/commit/d0b38e7a97b2546428d9d9668aec26ffc2c8c0cc) Thanks [@Blankeos](https://github.com/Blankeos)! - Sync with Mantine 9.9.0 hooks.
+
+  - New `useCountdown`: headless countdown to a `targetDate` or from a `countStart` duration, with `start` / `stop` / `reset`, `formatted` segments and drift-free ticks. `targetDate`, `countStart` and `interval` accept accessors.
+  - New `useTilt`: normalized `roll` / `tilt` from the pointer over an element (or the whole window), or from device orientation on mobile. `trackWindow` and `resetOnLeave` accept accessors.
+  - `normalizeRadialValue` (`useRadialMove`): rounds to `0` when 360 is the nearest step on the circle (e.g. `359` with step `7`).
+
+- [#17](https://github.com/Blankeos/bagon-hooks/pull/17) [`1206fb7`](https://github.com/Blankeos/bagon-hooks/commit/1206fb7cacf03763d1fce502289094c311f9723f) Thanks [@Blankeos](https://github.com/Blankeos)! - use-focus-trap: Tabbing into a filled input now selects its whole value, and the input's own focus handler can still pick a different selection (Mantine 9.9.1).
+
+- [#19](https://github.com/Blankeos/bagon-hooks/pull/19) [`72fbb5c`](https://github.com/Blankeos/bagon-hooks/commit/72fbb5c93566788102e4543b0df410754bc1cfbf) Thanks [@Blankeos](https://github.com/Blankeos)! - Synced with Mantine 9.9.2:
+
+  - use-splitter: panes collapse and restore correctly with `redistribute`, and each pane remembers its own size.
+  - use-floating-window: changing options no longer breaks a drag, and a drag ends cleanly when the window is disabled or removed.
+  - use-mask: pasting or autofilling dynamic masks keeps every digit, and unused optional parts are hidden on blur.
+  - use-focus-trap: initial focus no longer steals focus back after you tab away, and `data-autofocus` works on the trap itself.
+  - use-fetch: respects the `signal` you pass in.
+  - use-local-storage / use-session-storage: reset to the default when another tab clears storage.
+  - use-set: `intersection` order matches the native `Set`.
+  - use-list-state: `index` is always defined in `apply` and `applyWhere` callbacks.
+
 ## 0.0.11
 
 ### Patch Changes
