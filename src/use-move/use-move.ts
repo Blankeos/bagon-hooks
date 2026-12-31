@@ -1,5 +1,6 @@
-import { createEffect, createSignal, onCleanup, onMount } from 'solid-js';
+import { createEffect, createSignal, onSettled } from 'solid-js';
 import { clamp } from '../utils/clamp';
+import { watchRemoval } from '../utils/watch-removal';
 
 export interface UseMovePosition {
   x: number;
@@ -23,19 +24,21 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
   handlers?: useMoveHandlers,
   dir: 'ltr' | 'rtl' = 'ltr',
 ) {
-  const [ref, setRef] = createSignal<T>();
+  const [ref, setRef] = createSignal<T | undefined>(undefined, { ownedWrite: true });
   let mounted = false;
   let isSliding = false;
   let frame = 0;
   let pendingFrame: (() => void) | null = null;
   const [active, setActive] = createSignal(false);
 
-  onMount(() => {
+  onSettled(() => {
     mounted = true;
   });
 
-  createEffect(() => {
-    const node = ref();
+  createEffect(ref, node => {
+    if (!node) {
+      return;
+    }
 
     const onScrub = ({ x, y }: UseMovePosition) => {
       cancelAnimationFrame(frame);
@@ -43,7 +46,7 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
       const update = () => {
         pendingFrame = null;
 
-        if (mounted && node) {
+        if (mounted) {
           node.style.userSelect = 'none';
           const rect = node.getBoundingClientRect();
 
@@ -62,7 +65,10 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
       frame = requestAnimationFrame(update);
     };
 
+    let stopWatching: (() => void) | undefined;
+
     const bindEvents = () => {
+      stopWatching = watchRemoval(node, cancelScrubbing);
       document.addEventListener('mousemove', onMouseMove);
       document.addEventListener('mouseup', stopScrubbing);
       document.addEventListener('touchmove', onTouchMove);
@@ -71,6 +77,7 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
     };
 
     const unbindEvents = () => {
+      stopWatching?.();
       document.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('mouseup', stopScrubbing);
       document.removeEventListener('touchmove', onTouchMove);
@@ -105,6 +112,15 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
       }
     };
 
+    /** The target was removed, replaced or disposed, possibly during a drag */
+    const cancelScrubbing = () => {
+      unbindEvents();
+      cancelAnimationFrame(frame);
+      pendingFrame = null;
+      isSliding = false;
+      setActive(false);
+    };
+
     const onMouseDown = (event: MouseEvent) => {
       startScrubbing();
       event.preventDefault();
@@ -133,20 +149,15 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
       });
     };
 
-    node?.addEventListener('mousedown', onMouseDown);
-    node?.addEventListener('touchstart', onTouchStart, { passive: false });
+    node.addEventListener('mousedown', onMouseDown);
+    node.addEventListener('touchstart', onTouchStart, { passive: false });
 
-    onCleanup(() => {
-      node?.removeEventListener('mousedown', onMouseDown);
-      node?.removeEventListener('touchstart', onTouchStart);
+    return () => {
+      node.removeEventListener('mousedown', onMouseDown);
+      node.removeEventListener('touchstart', onTouchStart);
 
-      // The target was replaced or disposed, possibly during a drag
-      unbindEvents();
-      cancelAnimationFrame(frame);
-      pendingFrame = null;
-      isSliding = false;
-      setActive(false);
-    });
+      cancelScrubbing();
+    };
   });
 
   return { ref: setRef, active };

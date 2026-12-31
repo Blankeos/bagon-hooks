@@ -1,4 +1,4 @@
-import { createSignal, onMount } from 'solid-js';
+import { createSignal, onSettled } from 'solid-js';
 
 interface EyeDropperOpenOptions {
   signal?: AbortSignal;
@@ -23,7 +23,7 @@ export function useEyeDropper() {
   const [error, setError] = createSignal<Error | null>(null);
   const [supported, setSupported] = createSignal<boolean>();
 
-  onMount(() => {
+  onSettled(() => {
     setSupported(typeof window !== 'undefined' && !isOpera() && 'EyeDropper' in window);
   });
 

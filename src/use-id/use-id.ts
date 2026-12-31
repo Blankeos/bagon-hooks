@@ -1,13 +1,13 @@
 // ./use-id.ts
 
-import { createEffect, createSignal, createUniqueId } from 'solid-js';
+import { createSignal, createUniqueId, onSettled } from 'solid-js';
 import { randomId } from '../utils/random-id';
 
 export function useId(staticId?: string) {
   const solidId = createUniqueId();
   const [uuid, setUuid] = createSignal(solidId);
 
-  createEffect(() => {
+  onSettled(() => {
     setUuid(randomId());
   });
 

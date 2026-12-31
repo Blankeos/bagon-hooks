@@ -1,11 +1,12 @@
-import { createSignal, onCleanup, Setter } from 'solid-js';
+import { onCleanup, Setter } from 'solid-js';
+import { createValueSignal } from '../utils/create-value-signal';
 
 export function useDebouncedSignal<T = any>(
   defaultValue: T,
   wait: number,
   options = { leading: false },
 ) {
-  const [value, setValue] = createSignal(defaultValue);
+  const [value, setValue] = createValueSignal(defaultValue);
   let timeoutRef: any = null;
   let leadingRef = true;
 

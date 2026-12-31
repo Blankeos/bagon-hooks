@@ -5,7 +5,7 @@ description: Evolving React→Solid translation playbook for porting libraries (
 
 # React → Solid
 
-**Generic, evolving guidebook** for translating React code to SolidJS. Not tied to any one library — repo maintain skills own library-specific conventions, checklists, and upstream parity.
+**Generic, evolving guidebook** for translating React code to **Solid 2** (`solid-js` + `@solidjs/web`). For Solid 1 code, see [Coming from Solid 1](#coming-from-solid-1). Not tied to any one library — repo maintain skills own library-specific conventions, checklists, and upstream parity.
 
 Every non-trivial port across any React→Solid project should leave this skill better.
 
@@ -30,17 +30,21 @@ Deeper external reference (don't duplicate wholesale): https://github.com/blanke
 | `useState(0)` → `count` | `createSignal(0)` → `count()` |
 | `useRef(null)` DOM, effect depends on mount | `createSignal()` + return **setter** as `ref` |
 | `useRef(0)` timers/ids/flags (non-reactive) | plain `let` |
-| `useEffect(fn, deps)` + returned cleanup | `createEffect(() => { …; onCleanup(…) })` — or `on(deps, fn)` / manual `_track` for explicit deps |
+| `useEffect(fn, deps)` + returned cleanup | `createEffect(() => deps(), value => { …; return cleanup })` |
+| `useEffect(fn, [])` | `onSettled(() => { …; return cleanup })` |
+| `useDidUpdate` / skip-first effect | `createEffect(compute, apply, { defer: true })` |
 | `props.children` inspect / map | `children(() => props.children)` then `resolved()` |
 | `useLayoutEffect` | usually `createEffect`; `createRenderEffect` if pre-paint |
 | `useCallback` / `useMemo` | usually **delete** (body runs once) |
 | `useEffectEvent` (stable handler) | plain function — closures already stable |
-| `useReducer` / nested object state | `createStore` (+ `reconcile` for replace) |
+| `useReducer` / nested object state | `createStore` from `solid-js`, setter takes a draft (+ `reconcile` for replace) |
 | `.map` + `key` | `<For each={…}>` |
 | `ref.current` | `ref` (`let`) or `ref()` (signal) |
 | return `[state, setState]` (values) | return `[accessor, setter]` — callers use `value()` |
 | `useId()` | `createUniqueId()` |
-| `useSyncExternalStore` | signal + subscribe in `createEffect` / `onMount` |
+| `useSyncExternalStore` | signal + subscribe in `createEffect` / `onSettled` |
+| `flushSync(fn)` | `fn(); flush()` |
+| `<Ctx.Provider value>` | `<Ctx value>` |
 | Context `useX()` | `useContext(X)` — same idea, providers differ |
 
 ## Critical rules
@@ -48,17 +52,18 @@ Deeper external reference (don't duplicate wholesale): https://github.com/blanke
 1. **Components/hooks run once.** Don't cargo-cult `useCallback`/`useMemo`.
 2. **Don't destructure reactive props** if updates matter — read `props.x` inside tracking scopes.
 3. **Call signals:** `count()`. Forgetting `()` is the #1 port bug.
-4. **Cleanup** with `onCleanup` inside the effect/mount that registered the listener/timer/observer.
+4. **Cleanup**: return a function from the effect's `apply` (or `onSettled`) that registered the listener/timer/observer. `onCleanup` is for the owner itself (component or hook body).
 5. **Pick the right ref strategy** — wrong choice = silent "never fires" bugs. See [resources/ref-strategy.md](resources/ref-strategy.md).
 6. **Return accessors, not raw values** from hooks that expose state.
-7. Prefer **Solid-idiomatic clarity** over 1:1 React shape when behavior stays equivalent. Document library-specific enhancements in the maintain skill.
+7. **A read after a set is stale** until the tick ends or `flush()` runs. Use the setter's updater (`set(v => v + 1)`), or a plain variable next to the signal when code must set and then read.
+8. Prefer **Solid-idiomatic clarity** over 1:1 React shape when behavior stays equivalent. Document library-specific enhancements in the maintain skill.
 
 ## Ref strategy (decision tree)
 
 | Need | Use |
 | --- | --- |
-| Effect must re-run when DOM node attaches | `const [ref, setRef] = createSignal(); return setRef` |
-| Bind/unbind observer at attach time only | **callback ref** `(el) => { disconnect; if (el) observe }` |
+| Effect must re-run when DOM node attaches | `const [ref, setRef] = createSignal<T \| undefined>(undefined, { ownedWrite: true }); return setRef` |
+| Bind/unbind observer at attach time only | **callback ref** `(el) => { disconnect; observe(el) }` + `onCleanup(disconnect)` in the hook body |
 | Non-reactive box (timer id, rAF id, flag) | `let` |
 | Measure a struct that updates often | signal/store for data + signal ref for node |
 
@@ -68,53 +73,36 @@ Deeper external reference (don't duplicate wholesale): https://github.com/blanke
 
 See [resources/patterns.md](resources/patterns.md) for fuller snippets.
 
-### Effect + cleanup (auto-track)
+### Effect + cleanup
+
+An effect has two functions. `compute` is tracked and returns a value; `apply` gets it, isn't tracked, and does the work.
 
 ```ts
-createEffect(() => {
-  const listener = (e: Event) => { /* … */ };
-  document.addEventListener(type, listener);
-  onCleanup(() => document.removeEventListener(type, listener));
-});
+createEffect(
+  () => type(), // tracked
+  current => {
+    const listener = (e: Event) => { /* … */ };
+    document.addEventListener(current, listener);
+    return () => document.removeEventListener(current, listener);
+  },
+);
 ```
 
-No dep array — reads inside the effect body are tracked. Bind-once: `onMount` + `onCleanup`.
-
-### Explicit / limited tracking
-
-Auto-track isn't always what you want. To **only** re-run when specific signals change:
-
-```ts
-import { on, createEffect } from 'solid-js';
-
-// Option A — `on()` (deps explicit; body does NOT auto-track further reads)
-createEffect(on(count, (c) => {
-  console.log(c, other()); // `other` is NOT a dependency
-}));
-
-// multiple deps
-createEffect(on(() => [a(), b()], ([a, b]) => { /* … */ }));
-
-// Option B — manual track reads up front (further reads STILL auto-track)
-createEffect(() => {
-  const _track = [state1(), state2()]; // ensure these are deps
-  // …
-});
-```
-
-Prefer `on()` when you need to **limit** deps. Use `_track` when you need to **force** certain reads to count (and auto-track the rest is fine).  
-`on(..., { defer: true })` skips the initial run (React skip-first patterns).
+- Bind once: `onSettled(() => { …; return cleanup })`.
+- Several deps: return them from `compute` (`() => ({ a: a(), b: b() })`). Reads in `apply` are never deps.
+- `apply` may only return a cleanup function or nothing. Use braces: `v => { set.add(v) }`.
+- `compute` runs right away, before the DOM is in the page, **and on the server**. Look elements up in `apply`.
+- Don't write signals in `compute`.
 
 ### Signal-as-ref + element listener
 
 ```ts
-const [ref, setRef] = createSignal<HTMLElement>();
-createEffect(() => {
-  const el = ref();
+const [ref, setRef] = createSignal<HTMLElement | undefined>(undefined, { ownedWrite: true });
+createEffect(ref, el => {
   if (!el) return;
   const onEnter = () => { /* … */ };
   el.addEventListener('mouseenter', onEnter);
-  onCleanup(() => el.removeEventListener('mouseenter', onEnter));
+  return () => el.removeEventListener('mouseenter', onEnter);
 });
 return setRef;
 ```
@@ -123,10 +111,13 @@ return setRef;
 
 ```ts
 let observer: IntersectionObserver | null = null;
-const ref = (element: Element | null) => {
+const disconnect = () => {
   observer?.disconnect();
   observer = null;
-  if (!element) return;
+};
+onCleanup(disconnect); // in the hook body: a ref callback has no owner
+const ref = (element: Element) => {
+  disconnect();
   observer = new IntersectionObserver(/* … */);
   observer.observe(element);
 };
@@ -135,15 +126,15 @@ const ref = (element: Element | null) => {
 ### External subscription (MediaQuery / network / store)
 
 ```ts
-const [value, setValue] = createSignal(initial);
-createEffect(() => {
-  const unsub = subscribe(source, setValue);
-  onCleanup(unsub);
+const [value, setValue] = createSignal(serverValue);
+onSettled(() => {
+  setValue(source.current); // the real value, after hydration
+  return subscribe(source, setValue);
 });
 return value;
 ```
 
-SSR: guard `typeof window === 'undefined'` / `isServer`.
+Start with the value the server renders, even in the browser. Hydration keeps the server's text, so if the signal already holds the real value, the later set changes nothing and the page stays wrong.
 
 ### Timing / debounce
 
@@ -152,12 +143,7 @@ Timer ids are `let`, never signals. Clear before reschedule + on `onCleanup`.
 ### Skip-first-run effect
 
 ```ts
-let mounted = false;
-onMount(() => { mounted = true; });
-createEffect(() => {
-  // track…
-  if (mounted) fn();
-});
+createEffect(source, value => { fn(value); }, { defer: true });
 ```
 
 ### Controlled / uncontrolled
@@ -170,7 +156,14 @@ return [value, setValue] as const;
 
 ### Nested reactive objects
 
-`createStore` + `reconcile`. Nested wrapper (`{ rect }`) often needed so store paths work.
+```ts
+const [state, setState] = createStore({ user: { name: 'Ann' } });
+setState(draft => { draft.user.name = 'Bo'; }); // change the draft…
+setState(() => ({ user: { name: 'Cy' } })); // …or return a new object to replace it
+setState(draft => { reconcile(next, 'id')(draft); }); // only what differs updates
+```
+
+`snapshot(state)` gives a plain copy. Inside the setter, `snapshot(draft)` already has the pending changes.
 
 ### Props & `children`
 
@@ -213,16 +206,40 @@ Early-return / branching in components (body runs once): use `<Show>` / `<Switch
 - Bare `let ref` when `createEffect` must see mount → effect never attaches.
 - Copying `useMemo`/`useCallback` "for perf" → noise.
 - Returning `[value(), set]` from a hook → frozen snapshot for callers.
-- Forgetting `onCleanup` for listeners / observers / timers.
+- Forgetting to clean up listeners / observers / timers.
 - Closing over destructured reactive props and expecting updates.
-- `reconcile` on a bare store root without a nested path → awkward updates; wrap as `{ data }`.
-- Expecting `_track = [a(), b()]` to *exclude* other reads — it doesn't; use `on()` to limit.
 - `<Show when={props.children}>` / `typeof prop === 'function'` for optional slots — resolve with `children()` first (hydration bugs).
-- Measuring layout (`scrollHeight`/`getBoundingClientRect`) immediately after setting `style.display` / other styles — Solid batches DOM writes; force a reflow (`el.style.display = 'block'; void el.offsetHeight`) or double `rAF` before measuring. Do not reach for React `flushSync`.
+- Measuring layout (`scrollHeight`/`getBoundingClientRect`) immediately after setting `style.display` / other styles — Solid applies DOM writes at the end of the tick; `flush()` first, then force a reflow (`el.style.display = 'block'; void el.offsetHeight`) or double `rAF` before measuring. Do not reach for React `flushSync`.
 - Tracking a browser object that **mutates in place** (e.g. `document.getSelection()`) with `createSignal` — Solid’s default `equals` sees the same reference and won’t notify. Use `{ equals: false }`, bump a version signal, or store an immutable snapshot.
 - Copying React event prop names that Solid spells differently — `onDoubleClick` binds a nonexistent `doubleclick` event (Solid lowercases the part after `on`); use `onDblClick`. Check returned prop-getter objects too, not just JSX.
-- Relying on React's `ref(null)` on unmount, or re-keying a ref callback to rebind a closure. Solid never calls refs with `null` and applies a spread's `ref` once per node — but re-invokes it (same node) each time the spread re-evaluates, running any ref-scoped `onCleanup`. Read changing values (e.g. `disabled`) from a map/accessor at event time, and treat ref cleanup as removal only if a deferred `!node.isConnected` check agrees.
-- Porting a React effect keyed on a **derived primitive** (`useDidUpdate(fn, [new Date(x).getTime()])`) to `on(source, fn)`: `on` re-runs whenever the source signal notifies, even if the derived value is equal (new `Date` object, same time). Derive through `createMemo(derive, undefined, { equals: Object.is })` and pass the memo to `on` (`Object.is` also keeps `NaN` from re-firing).
+- Relying on React's `ref(null)` on unmount, or re-keying a ref callback to rebind a closure. Solid never calls refs with `null`, a ref callback has no owner (so `onCleanup` in it does nothing), and a spread may call it again with the same node. Read changing values (e.g. `disabled`) from a map/accessor at event time, and watch for removal with a `MutationObserver` that checks `node.isConnected`.
+- Porting a React effect keyed on a **derived primitive** (`useDidUpdate(fn, [new Date(x).getTime()])`) by deriving inside `compute`: `apply` may run again for an equal value. Derive through `createMemo(derive, { equals: Object.is })` and pass the memo as `compute` (`Object.is` also keeps `NaN` from re-firing).
+- `createSignal(fn)` makes a **derived** signal: Solid calls `fn`. To store a function (or a generic `T` that may be one), wrap it: `createSignal(() => fn)`.
+- `set(value() + 1)` twice in one event adds 1, not 2. Use `set(v => v + 1)`.
+- Timers and callbacks that set and then read a signal (`stop()` inside `onTick`, then `if (running())`) see the old value. Keep that state in a plain variable and mirror it to the signal.
+- Writing a signal while a component, memo or JSX spread is running throws `REACTIVE_WRITE_IN_OWNED_SCOPE` in dev. For a ref signal pass `{ ownedWrite: true }`; otherwise move the write to an event or an effect, or defer it with `queueMicrotask`.
+- `aria-*` / `data-*` need the strings `'true'` / `'false'`; a boolean `true` becomes an empty attribute and `false` removes it.
+- An uncaught error in an effect halts the whole reactive system (`REACTIVITY_HALTED`), so one failing effect can look like many unrelated bugs.
+- In tests, create in `createRoot`, then call `flush()` **outside** it. `flush()` inside runs effects under the root's owner, and their writes throw.
+- Ecosystem packages that import `solid-js/web` or `solid-js/store` fail at import on Solid 2. Check peers first.
+
+## Coming from Solid 1
+
+| Solid 1 | Solid 2 |
+| --- | --- |
+| `solid-js/web`, `solid-js/store` | `@solidjs/web`, `solid-js` |
+| `createEffect(() => …)` | `createEffect(compute, apply)` |
+| `on(source, fn, { defer: true })` | `createEffect(source, fn, { defer: true })` |
+| `onMount` | `onSettled` |
+| `onCleanup` in an effect | return a function from `apply` |
+| `batch` | gone: every write waits for the end of the tick |
+| `splitProps` / `mergeProps` | `omit` / `merge` |
+| `setStore('a', 'b', value)` | `setStore(draft => { draft.a.b = value; })` |
+| `unwrap` | `snapshot` |
+| `<Suspense>` / `<ErrorBoundary>` | `<Loading>` / `<Errored>` |
+| `"jsxImportSource": "solid-js"` | `"jsxImportSource": "@solidjs/web"` |
+
+A library can't support both majors with one build: imports, effects and compiled JSX all differ. Release Solid 2 as a new breaking version.
 
 ## Backlog (capture as we learn)
 

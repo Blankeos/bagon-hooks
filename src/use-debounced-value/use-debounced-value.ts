@@ -1,4 +1,5 @@
-import { Accessor, createEffect, createSignal, on, onCleanup, onMount } from 'solid-js';
+import { Accessor, createEffect, onCleanup, untrack } from 'solid-js';
+import { createValueSignal } from '../utils/create-value-signal';
 
 export interface UseDebouncedValueOptions {
   leading?: boolean;
@@ -9,22 +10,18 @@ export interface UseDebouncedValueHandlers {
   flush: () => void;
 }
 
-export type UseDebouncedValueReturnValue<T> = [
-  Accessor<T>,
-  () => void,
-  UseDebouncedValueHandlers,
-];
+export type UseDebouncedValueReturnValue<T> = [Accessor<T>, () => void, UseDebouncedValueHandlers];
 
 export function useDebouncedValue<T = any>(
   source: Accessor<T>,
   wait: number,
   options: UseDebouncedValueOptions = { leading: false },
 ): UseDebouncedValueReturnValue<T> {
-  const [value, setValue] = createSignal(source());
-  let mounted = false;
+  const initialValue = untrack(source);
+  const [value, setValue] = createValueSignal(initialValue);
   let timeout: number | null = null;
   let cooldown = false;
-  let latestValue = source();
+  let latestValue = initialValue;
 
   const clearTimer = () => {
     if (timeout != null) {
@@ -46,35 +43,28 @@ export function useDebouncedValue<T = any>(
     }
   };
 
+  // `defer` skips the first value, which `value` already starts with
   createEffect(
-    on(
-      () => [source(), options.leading, wait] as const,
-      ([current]) => {
-        latestValue = current;
+    () => ({ current: source(), leading: options.leading }),
+    ({ current, leading }) => {
+      latestValue = current;
+      clearTimer();
 
-        if (mounted) {
-          clearTimer();
-
-          if (!cooldown && options.leading) {
-            cooldown = true;
-            setValue(() => current as any);
-            timeout = window.setTimeout(() => {
-              cooldown = false;
-            }, wait);
-          } else {
-            timeout = window.setTimeout(() => {
-              cooldown = false;
-              setValue(() => current as any);
-            }, wait);
-          }
-        }
-      },
-    ),
+      if (!cooldown && leading) {
+        cooldown = true;
+        setValue(() => current as any);
+        timeout = window.setTimeout(() => {
+          cooldown = false;
+        }, wait);
+      } else {
+        timeout = window.setTimeout(() => {
+          cooldown = false;
+          setValue(() => current as any);
+        }, wait);
+      }
+    },
+    { defer: true },
   );
-
-  onMount(() => {
-    mounted = true;
-  });
 
   onCleanup(cancel);
 

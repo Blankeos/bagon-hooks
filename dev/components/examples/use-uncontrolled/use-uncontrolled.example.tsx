@@ -3,13 +3,9 @@ import { ExampleBase } from '../example-base';
 import Code from './use-uncontrolled.code.mdx';
 
 import { createSignal, Show } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 
 export function UseUncontrolledExample() {
   const [isControlled, setIsControlled] = createSignal<boolean>(false);
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
 
   return (
     <ExampleBase
@@ -25,7 +21,7 @@ export function UseUncontrolledExample() {
           Try toggling between controlled and uncontrolled modes using the checkbox below.
         </>
       }
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex w-full flex-col items-stretch gap-3 rounded-md border p-3 text-left">
         <label class="flex items-center gap-2 text-sm">

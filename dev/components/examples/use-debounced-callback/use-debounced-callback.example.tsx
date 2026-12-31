@@ -2,8 +2,8 @@ import { useDebouncedCallback } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-debounced-callback.code.mdx';
 
-import { createSignal, For, JSX, Show } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
+import type { JSX } from '@solidjs/web';
+import { createSignal, For, Show } from 'solid-js';
 
 function getSearchResults(query: string): Promise<{ id: number; title: string }[]> {
   return new Promise(resolve => {
@@ -41,14 +41,11 @@ export function UseDebouncedCallbackExample() {
     setPending(debouncedSearch.isPending());
   };
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   return (
     <ExampleBase
       title="useDebouncedCallback"
       description="Creates a debounced version of a callback function, delaying its execution until a specified time has elapsed since the last invocation."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-x-1 gap-y-2 rounded-md border p-3 py-10 text-center text-sm">
         <input

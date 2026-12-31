@@ -1,12 +1,9 @@
 import { createSignal } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 import { useDrag } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-drag.code.mdx';
 
 export function UseDragExample() {
-  // @ts-ignore
-  const components: any = useMDXComponents();
   const [pos, setPos] = createSignal({ x: 16, y: 16 });
   const [origin, setOrigin] = createSignal({ x: 16, y: 16 });
   let el!: HTMLDivElement;
@@ -31,7 +28,7 @@ export function UseDragExample() {
     <ExampleBase
       title="useDrag"
       description="Pointer drag handler with movement deltas. Bounds are clamped in the demo."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="relative h-56 w-full overflow-hidden rounded-md border bg-neutral-50">
         <div

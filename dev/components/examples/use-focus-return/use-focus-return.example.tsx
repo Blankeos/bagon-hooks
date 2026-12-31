@@ -1,5 +1,4 @@
 import { createSignal, Show } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 import { useFocusReturn } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-focus-return.code.mdx';
@@ -13,26 +12,24 @@ export function UseFocusReturnExample() {
     shouldReturnFocus: true,
   });
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   return (
     <ExampleBase
       title="useFocusReturn"
       description="Captures the currently focused element and restores focus when a layer closes."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center">
         <button
           type="button"
-          class="rounded-md bg-primary px-3 py-1.5 text-white transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-900"
+          class="rounded-md bg-primary px-3 py-1.5 text-white transition focus:outline-none focus:ring-2 focus:ring-blue-900 active:scale-95"
           onClick={() => setOpened(true)}
         >
           Open dialog
         </button>
 
         <p class="max-w-sm text-center text-xs text-neutral-500">
-          Focus the button, open the dialog, type in dialog content, then close it — focus returns to the trigger.
+          Focus the button, open the dialog, type in dialog content, then close it — focus returns
+          to the trigger.
         </p>
 
         <Show when={opened()}>
@@ -49,7 +46,7 @@ export function UseFocusReturnExample() {
             />
             <button
               type="button"
-              class="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-neutral-800 transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-blue-900"
+              class="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-neutral-800 transition focus:outline-none focus:ring-2 focus:ring-blue-900 active:scale-95"
               onClick={() => setOpened(false)}
             >
               Close (returns focus)

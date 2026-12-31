@@ -1,4 +1,4 @@
-import { Accessor, createEffect, createSignal, onCleanup } from 'solid-js';
+import { Accessor, createEffect, createSignal } from 'solid-js';
 
 const DEFAULT_EVENTS = ['mousedown', 'touchstart'];
 
@@ -21,10 +21,12 @@ export function useClickOutside<T extends HTMLElement = any>(
    *
    * Reference: https://docs.solidjs.com/concepts/refs#signals-as-refs
    */
-  const [ref, setRef] = createSignal<T>();
+  const [ref, setRef] = createSignal<T | undefined>(undefined, { ownedWrite: true });
 
-  createEffect(() => {
-    if (!(typeof enabled === 'function' ? enabled() : enabled)) {
+  const isEnabled = () => (typeof enabled === 'function' ? enabled() : enabled);
+
+  createEffect(isEnabled, isEnabled => {
+    if (!isEnabled) {
       return;
     }
 
@@ -48,9 +50,9 @@ export function useClickOutside<T extends HTMLElement = any>(
 
     (events || DEFAULT_EVENTS).forEach(fn => document.addEventListener(fn, listener, capture));
 
-    onCleanup(() => {
+    return () => {
       (events || DEFAULT_EVENTS).forEach(fn => document.removeEventListener(fn, listener, capture));
-    });
+    };
   });
 
   return setRef;

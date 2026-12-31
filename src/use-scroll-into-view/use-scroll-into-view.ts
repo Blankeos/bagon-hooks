@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, onMount, type Accessor } from 'solid-js';
+import { createSignal, onSettled, type Accessor } from 'solid-js';
 import { useReducedMotion } from '../use-reduced-motion/use-reduced-motion';
 
 interface UseScrollIntoViewAnimation {
@@ -65,11 +65,6 @@ export function useScrollIntoView<
   const [scrolling, setScrolling] = createSignal(false);
   const reducedMotion = useReducedMotion();
 
-  let optionsCurrent = options;
-  createEffect(() => {
-    optionsCurrent = options;
-  });
-
   const cancel = (): void => {
     if (frameID) {
       cancelAnimationFrame(frameID);
@@ -94,7 +89,7 @@ export function useScrollIntoView<
       easing,
       offset = 0,
       isList = false,
-    } = optionsCurrent;
+    } = options;
     const _easing = easing ?? easeInOutQuad;
 
     const start = getScrollStart({ parent: scrollableNode, axis }) ?? 0;
@@ -148,20 +143,20 @@ export function useScrollIntoView<
   };
 
   const handleStop = () => {
-    if (optionsCurrent.cancelable !== false) {
+    if (options.cancelable !== false) {
       shouldStop = true;
     }
   };
 
-  onMount(() => {
+  onSettled(() => {
     window.addEventListener('wheel', handleStop, { passive: true });
     window.addEventListener('touchmove', handleStop, { passive: true });
 
-    onCleanup(() => {
+    return () => {
       window.removeEventListener('wheel', handleStop);
       window.removeEventListener('touchmove', handleStop);
       cancel();
-    });
+    };
   });
 
   return {

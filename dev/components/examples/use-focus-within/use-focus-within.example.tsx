@@ -2,19 +2,14 @@ import { useFocusWithin } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-focus-within.code.mdx';
 
-import { useMDXComponents } from 'solid-jsx';
-
 export function UseFocusWithinExample() {
   const { ref, focused } = useFocusWithin();
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
 
   return (
     <ExampleBase
       title="useFocusWithin"
       description="Detects whether focus is within an element or any of its descendants."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full items-center justify-center rounded-md border p-3 py-10 text-center text-sm">
         <div
@@ -23,7 +18,9 @@ export function UseFocusWithinExample() {
         >
           <span class="text-xs">Focused: {String(focused())}</span>
           <input class="rounded-md border p-2" placeholder="Focus me" />
-          <button class="rounded-md border px-2 py-1 text-sm transition active:scale-90">Or me</button>
+          <button class="rounded-md border px-2 py-1 text-sm transition active:scale-90">
+            Or me
+          </button>
         </div>
       </div>
     </ExampleBase>

@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, onMount, type Accessor } from 'solid-js';
+import { createEffect, createSignal, onSettled, type Accessor } from 'solid-js';
 
 type MaybeAccessor<T> = T | Accessor<T>;
 
@@ -59,9 +59,9 @@ export function useTilt<T extends HTMLElement = any>(
 ): UseTiltReturnValue<T> {
   let hasDeviceOrientation = false;
   const [state, setState] = createSignal<TiltState>({ roll: 0, tilt: 0, source: 'mouse' });
-  const [ref, setRef] = createSignal<T>();
+  const [ref, setRef] = createSignal<T | undefined>(undefined, { ownedWrite: true });
 
-  onMount(() => {
+  onSettled(() => {
     const handleOrientation = (event: DeviceOrientationEvent) => {
       const { beta, gamma } = event;
       const isEmptyReading = (beta === null || beta === 0) && (gamma === null || gamma === 0);
@@ -79,17 +79,19 @@ export function useTilt<T extends HTMLElement = any>(
     };
 
     window.addEventListener('deviceorientation', handleOrientation);
-    onCleanup(() => window.removeEventListener('deviceorientation', handleOrientation));
+    return () => window.removeEventListener('deviceorientation', handleOrientation);
   });
 
-  createEffect(() => {
-    const node = ref();
+  const getTracking = () => ({
+    node: ref(),
+    trackWindow: access(options.trackWindow) ?? false,
+    resetOnLeave: access(options.resetOnLeave) ?? true,
+  });
+
+  createEffect(getTracking, ({ node, trackWindow, resetOnLeave }) => {
     if (!node) {
       return;
     }
-
-    const trackWindow = access(options.trackWindow) ?? false;
-    const resetOnLeave = access(options.resetOnLeave) ?? true;
 
     const handleMouseMove = (event: MouseEvent) => {
       if (hasDeviceOrientation) {
@@ -122,10 +124,10 @@ export function useTilt<T extends HTMLElement = any>(
       node.addEventListener('mouseleave', handleMouseLeave);
     }
 
-    onCleanup(() => {
+    return () => {
       target.removeEventListener('mousemove', handleMouseMove as EventListener);
       node.removeEventListener('mouseleave', handleMouseLeave);
-    });
+    };
   });
 
   const source = () => state().source;

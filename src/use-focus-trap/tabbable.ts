@@ -71,11 +71,11 @@ export function tabbable(element: HTMLElement) {
 
 export function findTabbableDescendants(element: HTMLElement): HTMLElement[] {
   const elements = Array.from(element.querySelectorAll<HTMLElement>(FOCUS_SELECTOR)).filter(
-    tabbable
+    tabbable,
   );
   const positive = elements
-    .filter((item) => getElementTabIndex(item) > 0)
+    .filter(item => getElementTabIndex(item) > 0)
     .sort((a, b) => getElementTabIndex(a) - getElementTabIndex(b));
-  const regular = elements.filter((item) => !(getElementTabIndex(item) > 0));
+  const regular = elements.filter(item => !(getElementTabIndex(item) > 0));
   return [...positive, ...regular];
 }

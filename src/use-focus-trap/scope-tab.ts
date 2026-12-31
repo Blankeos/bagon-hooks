@@ -24,7 +24,7 @@ function hasNativeTabStops(element: Element) {
 function getTabSequence(node: HTMLElement, activeElement: Element) {
   const tabbable = findTabbableDescendants(node);
 
-  return tabbable.filter((element) => {
+  return tabbable.filter(element => {
     if (element === activeElement || !isRadio(element)) {
       return true;
     }
@@ -37,9 +37,7 @@ function getTabSequence(node: HTMLElement, activeElement: Element) {
       return true;
     }
 
-    return !tabbable.some(
-      (item) => isRadio(item) && item.checked && isSameRadioGroup(item, element)
-    );
+    return !tabbable.some(item => isRadio(item) && item.checked && isSameRadioGroup(item, element));
   });
 }
 
@@ -47,7 +45,7 @@ function getStartIndex(
   sequence: HTMLElement[],
   activeElement: Element,
   node: HTMLElement,
-  backwards: boolean
+  backwards: boolean,
 ) {
   const activeIndex = sequence.indexOf(activeElement as HTMLElement);
   if (activeIndex !== -1) {
@@ -60,7 +58,7 @@ function getStartIndex(
 
   const position = backwards ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
   const nextIndex = sequence.findIndex(
-    (element) => (activeElement.compareDocumentPosition(element) & position) !== 0
+    element => (activeElement.compareDocumentPosition(element) & position) !== 0,
   );
 
   return nextIndex === -1 ? 0 : nextIndex;
@@ -74,7 +72,7 @@ function getCandidates(node: HTMLElement, activeElement: Element, backwards: boo
 
   const startIndex = getStartIndex(sequence, activeElement, node, backwards);
   return [...sequence.slice(startIndex), ...sequence.slice(0, startIndex)].filter(
-    (element) => element !== activeElement
+    element => element !== activeElement,
   );
 }
 

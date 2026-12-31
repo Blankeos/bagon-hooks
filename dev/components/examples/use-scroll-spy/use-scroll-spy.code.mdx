@@ -18,14 +18,14 @@ export function UseScrollSpyExample() {
             {(heading, index) => (
               <button
                 type="button"
-                class="block w-full rounded px-2 py-1 text-left text-xs transition"
-                classList={{
-                  'bg-primary text-white': spy.active() === index(),
-                  'hover:bg-neutral-200': spy.active() !== index(),
-                }}
-                onClick={() =>
-                  heading.getNode().scrollIntoView({ block: 'start', behavior: 'smooth' })
-                }
+                class={[
+                  'block w-full rounded px-2 py-1 text-left text-xs transition',
+                  {
+                    'bg-primary text-white': spy.active() === index(),
+                    'hover:bg-neutral-200': spy.active() !== index(),
+                  },
+                ]}
+                onClick={() => spy.scrollTo(index())}
               >
                 {heading.value}
               </button>
@@ -48,8 +48,8 @@ export function UseScrollSpyExample() {
               Setup
             </h2>
             <p class="text-neutral-600">
-              Pass a local `scrollHost` and scope the selector to headings inside `.spy-demo`.
-              Clicking a nav item scrolls within the card via `scrollIntoView`.
+              Pass a local `scrollHost` and scope the selector to headings inside `.spy-demo`. Nav
+              clicks use `spy.scrollTo(index)` so only the host scrolls.
             </p>
           </section>
           <section>

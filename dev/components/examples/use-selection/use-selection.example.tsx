@@ -1,5 +1,4 @@
 import { createSignal } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 import { useSelection } from 'src/use-selection';
 import { ExampleBase } from '../example-base';
 import Code from './use-selection.code.mdx';
@@ -8,14 +7,11 @@ export function UseSelectionExample() {
   const [paragraph, setParagraph] = createSignal<HTMLElement | null>(null);
   const selection = useSelection();
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   return (
     <ExampleBase
       title="useSelection"
       description="Enhanced selection helper with text/rect/ranges plus set/clear — unlike `useTextSelection`, which only tracks `window.getSelection()`."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center text-sm">
         <p

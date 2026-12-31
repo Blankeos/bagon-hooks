@@ -1,4 +1,5 @@
 import { createSignal } from 'solid-js';
+import { createValueSignal } from '../utils/create-value-signal';
 
 /**
  * For simple usecases where we only need to open/close a disclosure. I.e. accordions, modals, confirm yes or no alerts, etc.
@@ -26,29 +27,24 @@ export function useDisclosure(
   const { onOpen, onClose } = callbacks || {};
   const [opened, setOpened] = createSignal(initialState);
 
-  const open = () => {
-    setOpened(isOpened => {
-      if (!isOpened) {
-        onOpen?.();
-        return true;
-      }
-      return isOpened;
+  // The updater gets the latest value, even when it was set earlier in the same tick
+  const change = (getNext: (isOpened: boolean) => boolean) => {
+    let changed = false;
+
+    const next = setOpened(isOpened => {
+      const value = getNext(isOpened);
+      changed = value !== isOpened;
+      return value;
     });
+
+    if (changed) {
+      next ? onOpen?.() : onClose?.();
+    }
   };
 
-  const close = () => {
-    setOpened(isOpened => {
-      if (isOpened) {
-        onClose?.();
-        return false;
-      }
-      return isOpened;
-    });
-  };
-
-  const toggle = () => {
-    opened() ? close() : open();
-  };
+  const open = () => change(() => true);
+  const close = () => change(() => false);
+  const toggle = () => change(isOpened => !isOpened);
 
   const set = (value: boolean) => {
     setOpened(value);
@@ -97,7 +93,7 @@ export function useDisclosureData<T>(
     dataDisappearDelay?: number;
   },
 ) {
-  const [disclosureData, setDisclosureData] = createSignal<T | null>(initialData);
+  const [disclosureData, setDisclosureData] = createValueSignal(initialData);
   const [isOpen, setIsOpen] = createSignal<boolean>(initialIsOpen);
 
   const open = (data: T | null) => {

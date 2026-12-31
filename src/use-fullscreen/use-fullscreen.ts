@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup } from 'solid-js';
+import { createEffect, createSignal, untrack } from 'solid-js';
 
 function getFullscreenElement(): HTMLElement | null {
   const _document = window.document as any;
@@ -72,9 +72,10 @@ function addEvents(
 export function useFullscreen<T extends HTMLElement = any>() {
   const [fullscreen, setFullscreen] = createSignal<boolean>(false);
 
-  const [_ref, setRef] = createSignal<T>();
+  const [_ref, setRef] = createSignal<T | undefined>(undefined, { ownedWrite: true });
 
-  const getTarget = () => _ref() ?? (window.document.documentElement as T);
+  /** The whole page when no ref is used */
+  const getTarget = () => untrack(_ref) ?? (window.document.documentElement as T);
 
   const handleFullscreenError = (event: Event) => {
     setFullscreen(false);
@@ -92,27 +93,32 @@ export function useFullscreen<T extends HTMLElement = any>() {
     }
   };
 
-  createEffect(() => {
+  createEffect(_ref, () => {
     const target = getTarget();
     const handleFullscreenChange = () => {
       setFullscreen(target === getFullscreenElement());
     };
 
-    onCleanup(
-      addEvents(target, { onFullScreen: handleFullscreenChange, onError: handleFullscreenError }),
-    );
+    const removeEvents = addEvents(target, {
+      onFullScreen: handleFullscreenChange,
+      onError: handleFullscreenError,
+    });
 
     // Solid doesn't call refs with `null` when an element is removed. The browser exits fullscreen
     // for a detached element with an event on the document, which the element doesn't receive.
     prefixes.forEach(prefix => {
       document.addEventListener(`${prefix}fullscreenchange`, handleFullscreenChange);
-      onCleanup(() =>
-        document.removeEventListener(`${prefix}fullscreenchange`, handleFullscreenChange),
-      );
     });
 
     // The target may have changed while the previous one was in fullscreen
     handleFullscreenChange();
+
+    return () => {
+      removeEvents();
+      prefixes.forEach(prefix => {
+        document.removeEventListener(`${prefix}fullscreenchange`, handleFullscreenChange);
+      });
+    };
   });
 
   return { ref: setRef, toggle, fullscreen } as const;

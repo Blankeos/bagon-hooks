@@ -1,4 +1,4 @@
-import { Accessor, createEffect, createSignal, onCleanup } from 'solid-js';
+import { Accessor, createEffect, createSignal } from 'solid-js';
 
 export type UseMutationObserverOptions = MutationObserverInit;
 
@@ -15,21 +15,20 @@ export function useMutationObserver<T extends HTMLElement = any>(
   callback: MutationCallback,
   options?: UseMutationObserverOptions,
 ) {
-  const [target, setTarget] = createSignal<T | null>(null);
+  const [target, setTarget] = createSignal<T | null>(null, { ownedWrite: true });
 
   const ref = (node: T | null) => {
     setTarget(() => node);
   };
 
-  createEffect(() => {
-    const el = target();
+  createEffect(target, el => {
     if (!el) {
       return;
     }
 
     const observer = new MutationObserver(callback);
     observer.observe(el, options);
-    onCleanup(() => observer.disconnect());
+    return () => observer.disconnect();
   });
 
   return { ref, target };
@@ -43,16 +42,23 @@ export function useMutationObserverTarget(
   options: UseMutationObserverOptions | undefined,
   target?: HTMLElement | Accessor<HTMLElement | null | undefined> | null,
 ): void {
-  createEffect(() => {
-    const targetElement = typeof target === 'function' ? target() : target;
-    if (!targetElement) {
-      return;
-    }
+  const getTarget = () => (typeof target === 'function' ? target() : target);
 
-    const observer = new MutationObserver(callback);
-    observer.observe(targetElement, options);
-    onCleanup(() => observer.disconnect());
-  });
+  // The first part also runs on the server, where there is no element to look up
+  createEffect(
+    () => (typeof document === 'undefined' ? null : getTarget()),
+    () => {
+      // Read again: a plain `() => element` ref is only set once the page is rendered
+      const targetElement = getTarget();
+      if (!targetElement) {
+        return;
+      }
+
+      const observer = new MutationObserver(callback);
+      observer.observe(targetElement, options);
+      return () => observer.disconnect();
+    },
+  );
 }
 
 export namespace useMutationObserver {

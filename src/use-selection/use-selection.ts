@@ -1,4 +1,4 @@
-import { Accessor, createSignal, onCleanup, onMount } from 'solid-js';
+import { Accessor, createSignal, onSettled } from 'solid-js';
 
 export interface SelectionRange {
   /** Start offset of the selection range */
@@ -103,7 +103,9 @@ function resolveSelection(selection: Selection | null) {
 function isEditableElement(
   element: HTMLElement | null | undefined,
 ): element is HTMLInputElement | HTMLTextAreaElement {
-  return !!element && (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement);
+  return (
+    !!element && (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)
+  );
 }
 
 function getEditableSelection(element: HTMLInputElement | HTMLTextAreaElement) {
@@ -225,7 +227,7 @@ export function useSelection(): UseSelectionReturnValue {
     syncSelection();
   };
 
-  onMount(() => {
+  onSettled(() => {
     if (typeof document === 'undefined') {
       return;
     }
@@ -235,10 +237,10 @@ export function useSelection(): UseSelectionReturnValue {
     document.addEventListener('selectionchange', syncSelection);
     document.addEventListener('pointerup', syncSelection);
 
-    onCleanup(() => {
+    return () => {
       document.removeEventListener('selectionchange', syncSelection);
       document.removeEventListener('pointerup', syncSelection);
-    });
+    };
   });
 
   return {

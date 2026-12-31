@@ -1,12 +1,9 @@
 import { createMemo, Show } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 import { useTextSelection } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-text-selection.code.mdx';
 
 export function UseTextSelectionExample() {
-  // @ts-ignore
-  const components: any = useMDXComponents();
   const selection = useTextSelection();
   const selectedText = createMemo(() => selection()?.toString() || '');
 
@@ -14,7 +11,7 @@ export function UseTextSelectionExample() {
     <ExampleBase
       title="useTextSelection"
       description="Tracks `window.getSelection()` (Mantine-compatible). For range/rect helpers see `useSelection`."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex w-full flex-col gap-3 rounded-md border p-4 text-left text-sm">
         <p class="select-text leading-relaxed text-neutral-700">

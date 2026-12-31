@@ -1,7 +1,6 @@
 import { useDisclosureData } from 'src';
 
 import { For, Show } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 import { ExampleBase } from '../example-base';
 import Code from './use-disclosure-data.code.mdx';
 
@@ -15,14 +14,11 @@ export function UseDisclosureDataExample() {
   // I recommend prefixing `data`, `open`, `handlers` with the same name.
   // i.e. editModalData, editModalOpen, editModalHandlers
   const [data, open, handlers] = useDisclosureData<(typeof items)[number]>(null);
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
   return (
     <ExampleBase
       title="useDisclosureData"
       description="For complex usecases where we only need to pass data to the disclosure. I.e. Edit Modals, Confirm Alerts with details about the item clicked, etc."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full items-center justify-center gap-x-1 rounded-md border p-3 py-10 text-center text-sm">
         <ul class="flex flex-col gap-2">

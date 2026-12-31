@@ -1,7 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "types": ["vite/client", "solid-jsx/types"]
+    "types": ["vite/client", "@types/mdx"]
   },
   "exclude": ["node_modules", "dist"]
 }

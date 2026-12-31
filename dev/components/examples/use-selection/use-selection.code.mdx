@@ -1,10 +1,10 @@
 ```tsx
 import { createSignal } from 'solid-js';
+import { useSelection } from 'bagon-hooks';
 
 export function UseSelectionExample() {
   const [paragraph, setParagraph] = createSignal<HTMLElement | null>(null);
   const selection = useSelection();
-
 
   return (
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center text-sm">

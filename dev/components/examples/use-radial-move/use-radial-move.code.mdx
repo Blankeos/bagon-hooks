@@ -6,7 +6,6 @@ export function UseRadialMoveExample() {
   const [value, setValue] = createSignal(45);
   const radial = useRadialMove(setValue, { step: 1 });
 
-
   return (
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center">
         <div
@@ -22,9 +21,13 @@ export function UseRadialMoveExample() {
               transform: `rotate(${value() - 90}deg) translateY(-50%)`,
             }}
           />
-          <span class="relative z-10 rounded bg-white px-2 py-1 text-sm shadow-sm">{Math.round(value())}°</span>
+          <span class="relative z-10 rounded bg-white px-2 py-1 text-sm shadow-sm">
+            {Math.round(value())}°
+          </span>
         </div>
-        <p class="text-xs text-neutral-500">{radial.active() ? 'Dragging…' : 'Drag around the circle'}</p>
+        <p class="text-xs text-neutral-500">
+          {radial.active() ? 'Dragging…' : 'Drag around the circle'}
+        </p>
       </div>
   );
 }

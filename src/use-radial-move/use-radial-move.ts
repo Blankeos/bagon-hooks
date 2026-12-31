@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, type Accessor } from 'solid-js';
+import { createSignal, onCleanup, type Accessor } from 'solid-js';
 import { clamp } from '../utils/clamp';
 
 function radiansToDegrees(radians: number) {
@@ -46,9 +46,7 @@ export interface UseRadialMoveOptions {
   onScrubEnd?: () => void;
 }
 
-export interface UseRadialMoveReturnValue<
-  T extends HTMLElement = any,
-> {
+export interface UseRadialMoveReturnValue<T extends HTMLElement = any> {
   /** Ref callback to attach to the radial move target */
   ref: (node: T | null) => (() => void) | void;
 
@@ -56,28 +54,12 @@ export interface UseRadialMoveReturnValue<
   active: Accessor<boolean>;
 }
 
-export function useRadialMove<
-  T extends HTMLElement = any,
->(
+export function useRadialMove<T extends HTMLElement = any>(
   onChange: (value: number) => void,
   options: UseRadialMoveOptions = {},
 ): UseRadialMoveReturnValue<T> {
   const [active, setActive] = createSignal(false);
   let cleanupDocument: (() => void) | null = null;
-
-  let onChangeCurrent = onChange;
-  let stepCurrent = options.step ?? 0.01;
-  let onChangeEndCurrent = options.onChangeEnd;
-  let onScrubStartCurrent = options.onScrubStart;
-  let onScrubEndCurrent = options.onScrubEnd;
-
-  createEffect(() => {
-    onChangeCurrent = onChange;
-    stepCurrent = options.step ?? 0.01;
-    onChangeEndCurrent = options.onChangeEnd;
-    onScrubStartCurrent = options.onScrubStart;
-    onScrubEndCurrent = options.onScrubEnd;
-  });
 
   onCleanup(() => {
     cleanupDocument?.();
@@ -91,14 +73,14 @@ export function useRadialMove<
     const update = (event: { clientX: number; clientY: number }, done = false) => {
       node.style.userSelect = 'none';
       const deg = getAngle([event.clientX, event.clientY], node);
-      const newValue = normalizeRadialValue(deg, stepCurrent || 1);
+      const newValue = normalizeRadialValue(deg, (options.step ?? 0.01) || 1);
 
-      onChangeCurrent(newValue);
-      done && onChangeEndCurrent?.(newValue);
+      onChange(newValue);
+      done && options.onChangeEnd?.(newValue);
     };
 
     const beginTracking = () => {
-      onScrubStartCurrent?.();
+      options.onScrubStart?.();
       setActive(true);
       document.addEventListener('mousemove', handleMouseMove, false);
       document.addEventListener('mouseup', handleMouseUp, false);
@@ -107,7 +89,7 @@ export function useRadialMove<
     };
 
     const endTracking = () => {
-      onScrubEndCurrent?.();
+      options.onScrubEnd?.();
       setActive(false);
       document.removeEventListener('mousemove', handleMouseMove, false);
       document.removeEventListener('mouseup', handleMouseUp, false);

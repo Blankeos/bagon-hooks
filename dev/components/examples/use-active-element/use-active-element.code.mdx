@@ -1,15 +1,15 @@
 ```tsx
 import { useActiveElement } from 'bagon-hooks';
 
-
 function describe(element: Element | null) {
   if (!element) return 'null';
-  return element.id ? `${element.tagName.toLowerCase()}#${element.id}` : element.tagName.toLowerCase();
+  return element.id
+    ? `${element.tagName.toLowerCase()}#${element.id}`
+    : element.tagName.toLowerCase();
 }
 
 export function UseActiveElementExample() {
   const activeElement = useActiveElement();
-
 
   return (
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center text-sm">

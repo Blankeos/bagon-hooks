@@ -1,4 +1,5 @@
 import { type Accessor, createSignal } from 'solid-js';
+import { createValueSignal } from '../utils/create-value-signal';
 
 export interface UseValidatedStateValue<T> {
   value: Accessor<T>;
@@ -6,10 +7,7 @@ export interface UseValidatedStateValue<T> {
   valid: Accessor<boolean>;
 }
 
-export type UseValidatedStateReturnValue<T> = [
-  UseValidatedStateValue<T>,
-  (val: T) => void,
-];
+export type UseValidatedStateReturnValue<T> = [UseValidatedStateValue<T>, (val: T) => void];
 
 /**
  * Tracks a value alongside validation state and the last valid value.
@@ -23,8 +21,8 @@ export function useValidatedState<T>(
   /** Overrides the initial `valid` state (otherwise computed with `validate(initialValue)`) */
   initialValidationState?: boolean,
 ): UseValidatedStateReturnValue<T> {
-  const [value, setValue] = createSignal(initialValue);
-  const [lastValidValue, setLastValidValue] = createSignal(
+  const [value, setValue] = createValueSignal(initialValue);
+  const [lastValidValue, setLastValidValue] = createValueSignal(
     validate(initialValue) ? initialValue : undefined,
   );
   const [valid, setValid] = createSignal(

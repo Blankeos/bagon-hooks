@@ -1,4 +1,5 @@
-import { Accessor, JSX, createSignal } from 'solid-js';
+import type { JSX } from '@solidjs/web';
+import { Accessor, createSignal, untrack } from 'solid-js';
 import { useDidUpdate } from '../use-did-update/use-did-update';
 
 function getAutoHeightDuration(height: number | string) {
@@ -47,11 +48,11 @@ interface GetCollapsePropsInput {
 }
 
 interface GetCollapsePropsReturnValue {
-  'aria-hidden': Accessor<boolean> | boolean;
-  inert: Accessor<boolean | undefined> | boolean | undefined;
+  'aria-hidden': Accessor<'true' | 'false'>;
+  inert: Accessor<boolean | undefined>;
   ref: (element: HTMLDivElement) => void;
   onTransitionEnd: (event: TransitionEvent) => void;
-  style: Accessor<JSX.CSSProperties> | JSX.CSSProperties;
+  style: Accessor<JSX.CSSProperties>;
 }
 
 export type UseCollapseState = 'entering' | 'entered' | 'exiting' | 'exited';
@@ -79,7 +80,7 @@ export function useCollapse({
   };
 
   let element: HTMLElement | null = null;
-  const initiallyExpanded = resolveExpanded(expanded);
+  const initiallyExpanded = untrack(() => resolveExpanded(expanded));
   const [styles, setStyles] = createSignal<JSX.CSSProperties>(
     initiallyExpanded ? {} : collapsedStyles,
   );
@@ -107,7 +108,7 @@ export function useCollapse({
     transitionId += 1;
     const currentId = transitionId;
     const isCurrentTransition = () => transitionId === currentId && !!element;
-    const isExpanded = resolveExpanded(expanded);
+    const isExpanded = untrack(() => resolveExpanded(expanded));
     const shouldTransition = transitionDuration !== 0;
 
     if (shouldTransition) {
@@ -212,7 +213,7 @@ export function useCollapse({
   return {
     state,
     getCollapseProps: input => ({
-      'aria-hidden': () => !resolveExpanded(expanded),
+      'aria-hidden': () => (resolveExpanded(expanded) ? 'false' : 'true'),
       inert: () => (!resolveExpanded(expanded) ? true : undefined),
       ref: (node: HTMLDivElement) => {
         element = node;

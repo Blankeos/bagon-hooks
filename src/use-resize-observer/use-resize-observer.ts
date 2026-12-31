@@ -1,5 +1,4 @@
-import { createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
-import { createStore, reconcile } from 'solid-js/store';
+import { createEffect, createMemo, createSignal, createStore } from 'solid-js';
 
 type ObserverRect = Omit<DOMRectReadOnly, 'toJSON'>;
 
@@ -25,7 +24,7 @@ const defaultState: ObserverRect = {
  */
 export function useResizeObserver<T extends HTMLElement = any>(options?: ResizeObserverOptions) {
   let frameID = 0;
-  const [ref, setRef] = createSignal<T | null>(null);
+  const [ref, setRef] = createSignal<T | null>(null, { ownedWrite: true });
 
   /**
    * SolidJS stores always need a deeper object for the 'setter' and 'reconcile' to work,
@@ -33,38 +32,30 @@ export function useResizeObserver<T extends HTMLElement = any>(options?: ResizeO
    */
   const [rectStore, setRectStore] = createStore<{ rect: ObserverRect }>({ rect: defaultState });
 
-  const observer = createMemo(() => {
-    if (typeof window === 'undefined') {
-      return null;
+  createEffect(ref, element => {
+    if (!element) {
+      return;
     }
 
-    return new ResizeObserver((entries: any) => {
-      const entry = entries[0];
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) {
+        return;
+      }
 
-      if (entry) {
-        cancelAnimationFrame(frameID);
-
-        frameID = requestAnimationFrame(() => {
-          if (ref()) {
-            setRectStore('rect', reconcile(entry.contentRect));
-          }
+      cancelAnimationFrame(frameID);
+      frameID = requestAnimationFrame(() => {
+        setRectStore(store => {
+          store.rect = entry.contentRect;
         });
-      }
+      });
     });
-  });
 
-  createEffect(() => {
-    if (ref()) {
-      observer()?.observe(ref()!, options);
-    }
+    observer.observe(element, options);
 
-    onCleanup(() => {
-      observer()?.disconnect();
-
-      if (frameID) {
-        cancelAnimationFrame(frameID);
-      }
-    });
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frameID);
+    };
   });
 
   return [setRef, rectStore] as const;

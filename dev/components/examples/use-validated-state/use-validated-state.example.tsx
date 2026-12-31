@@ -3,9 +3,8 @@ import { ExampleBase } from '../example-base';
 import Code from './use-validated-state.code.mdx';
 
 export function UseValidatedStateExample() {
-  const [{ value, lastValidValue, valid }, setEmail] = useValidatedState(
-    '',
-    val => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
+  const [{ value, lastValidValue, valid }, setEmail] = useValidatedState('', val =>
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
   );
 
   return (
@@ -29,7 +28,9 @@ export function UseValidatedStateExample() {
             <span class={valid() ? 'text-green-600' : 'text-red-600'}>{String(valid())}</span>
           </div>
           <div class="text-neutral-500">last valid: {lastValidValue() ?? '—'}</div>
-          <div class="text-xs text-neutral-400">Try `carlo@.` (invalid) vs `carlo@a.com` (valid).</div>
+          <div class="text-xs text-neutral-400">
+            Try `carlo@.` (invalid) vs `carlo@a.com` (valid).
+          </div>
         </div>
       </div>
     </ExampleBase>

@@ -1,4 +1,5 @@
-import { Accessor, createEffect, createSignal, on } from 'solid-js';
+import { Accessor, createEffect } from 'solid-js';
+import { createValueSignal } from '../utils/create-value-signal';
 
 export interface UseUncontrolledOptions<T> {
   /** Value for controlled state */
@@ -31,21 +32,19 @@ export function useUncontrolled<T>({
   finalValue,
   onChange = () => {},
 }: UseUncontrolledOptions<T>): UseUncontrolledReturnValue<T> {
-  const [uncontrolledValue, setUncontrolledValue] = createSignal(
+  const [uncontrolledValue, setUncontrolledValue] = createValueSignal(
     defaultValue !== undefined ? defaultValue : finalValue,
   );
 
   const handleUncontrolledChange = (val: T, ...payload: any[]) => {
-    setUncontrolledValue(val as any);
+    setUncontrolledValue(() => val);
     onChange?.(val, ...payload);
   };
 
   if (value) {
-    createEffect(
-      on(value, () => {
-        setUncontrolledValue(() => value());
-      }),
-    );
+    createEffect(value, current => {
+      setUncontrolledValue(() => current);
+    });
   }
   return [uncontrolledValue as Accessor<T>, handleUncontrolledChange, value !== undefined];
 }

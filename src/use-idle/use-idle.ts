@@ -1,4 +1,4 @@
-import { createEffect, createSignal, mergeProps, onCleanup } from 'solid-js';
+import { createSignal, onSettled } from 'solid-js';
 
 const DEFAULT_EVENTS: (keyof DocumentEventMap)[] = [
   'keypress',
@@ -23,12 +23,14 @@ export function useIdle(
   timeout: number,
   options?: Partial<{ events: (keyof DocumentEventMap)[]; initialState: boolean }>,
 ) {
-  const _options = mergeProps(DEFAULT_OPTIONS, options);
+  const events = options?.events ?? DEFAULT_OPTIONS.events;
 
-  const [idle, setIdle] = createSignal<boolean>(_options.initialState);
+  const [idle, setIdle] = createSignal<boolean>(
+    options?.initialState ?? DEFAULT_OPTIONS.initialState,
+  );
   let timer!: number;
 
-  createEffect(() => {
+  onSettled(() => {
     const handleEvents = () => {
       setIdle(false);
 
@@ -41,16 +43,16 @@ export function useIdle(
       }, timeout);
     };
 
-    _options.events.forEach(event => document.addEventListener(event, handleEvents));
+    events.forEach(event => document.addEventListener(event, handleEvents));
 
     // Start the timer immediately instead of waiting for the first event to happen
     timer = window.setTimeout(() => {
       setIdle(true);
     }, timeout);
 
-    onCleanup(() => {
-      _options.events.forEach(event => document.removeEventListener(event, handleEvents));
-    });
+    return () => {
+      events.forEach(event => document.removeEventListener(event, handleEvents));
+    };
   });
 
   return idle;

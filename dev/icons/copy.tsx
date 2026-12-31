@@ -1,6 +1,6 @@
-import { JSX, VoidProps } from 'solid-js';
+import type { ComponentProps } from '@solidjs/web';
 
-export default function Copy(props: VoidProps<JSX.SvgSVGAttributes<SVGSVGElement>>) {
+export default function Copy(props: ComponentProps<'svg'>) {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" {...props}>
       <g fill="none" stroke="currentColor" stroke-width="1.5">

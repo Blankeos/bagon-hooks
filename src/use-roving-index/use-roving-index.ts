@@ -1,4 +1,4 @@
-import { Accessor, createEffect, createSignal } from 'solid-js';
+import { Accessor, createEffect, createSignal, untrack } from 'solid-js';
 
 type MaybeAccessor<T> = T | Accessor<T>;
 
@@ -186,7 +186,7 @@ export function useRovingIndex(input: UseRovingIndexInput): UseRovingIndexReturn
   const [uncontrolledIndex, setUncontrolledIndex] = createSignal(
     input.initialIndex !== undefined
       ? input.initialIndex
-      : findFirstEnabled(total(), isItemDisabled),
+      : untrack(() => findFirstEnabled(total(), isItemDisabled)),
   );
 
   const activeIndex = () => controlledIndex() ?? uncontrolledIndex();
@@ -198,17 +198,24 @@ export function useRovingIndex(input: UseRovingIndexInput): UseRovingIndexReturn
     input.onFocusChange?.(index);
   };
 
-  createEffect(() => {
+  /** Where to move when the focused item is gone or disabled, `null` when it can stay */
+  const getFallbackIndex = () => {
     const size = total();
     if (size === 0) {
-      return;
+      return null;
     }
 
     const current = activeIndex();
     if (current >= size) {
-      setActiveIndex(findLastEnabled(size, isItemDisabled));
-    } else if (isItemDisabled(current)) {
-      setActiveIndex(findFirstEnabled(size, isItemDisabled));
+      return findLastEnabled(size, isItemDisabled);
+    }
+
+    return isItemDisabled(current) ? findFirstEnabled(size, isItemDisabled) : null;
+  };
+
+  createEffect(getFallbackIndex, index => {
+    if (index !== null) {
+      setActiveIndex(index);
     }
   });
 

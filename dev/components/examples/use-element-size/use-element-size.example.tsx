@@ -2,19 +2,14 @@ import { useElementSize, useIdle, useNetwork, useOs, useResizeObserver } from 's
 import { ExampleBase } from '../example-base';
 import Code from './use-element-size.code.mdx';
 
-import { useMDXComponents } from 'solid-jsx';
-
 export function UseElementSizeExample() {
   const { ref, height, width } = useElementSize();
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
 
   return (
     <ExampleBase
       title="useElementSize"
       description="Returns width and height of a resizable element. An abstraction over useResizeObserver."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-start">
         <div class="flex flex-col items-center">

@@ -12,7 +12,11 @@ export interface StateHistory<T> {
   current: number;
 }
 
-export type UseStateHistoryValue<T> = [Accessor<T>, UseStateHistoryHandlers<T>, Accessor<StateHistory<T>>];
+export type UseStateHistoryValue<T> = [
+  Accessor<T>,
+  UseStateHistoryHandlers<T>,
+  Accessor<StateHistory<T>>,
+];
 
 /**
  * Tracks value history with undo / redo helpers.
@@ -26,7 +30,7 @@ export function useStateHistory<T>(initialValue: T): UseStateHistoryValue<T> {
   });
 
   const set = (val: T) =>
-    setState((currentState) => {
+    setState(currentState => {
       const nextState = [...currentState.history.slice(0, currentState.current + 1), val];
       return {
         history: nextState,
@@ -35,13 +39,13 @@ export function useStateHistory<T>(initialValue: T): UseStateHistoryValue<T> {
     });
 
   const back = (steps = 1) =>
-    setState((currentState) => ({
+    setState(currentState => ({
       history: currentState.history,
       current: Math.max(0, currentState.current - steps),
     }));
 
   const forward = (steps = 1) =>
-    setState((currentState) => ({
+    setState(currentState => ({
       history: currentState.history,
       current: Math.min(currentState.history.length - 1, currentState.current + steps),
     }));

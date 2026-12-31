@@ -1,4 +1,4 @@
-import { createRoot } from 'solid-js';
+import { createRoot, flush } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useActiveElement, useBrowserLanguage, usePreferredLanguages } from '../src';
 
@@ -8,6 +8,8 @@ function run<T>(fn: () => T): { result: T; dispose: () => void } {
     dispose = d;
     return fn();
   });
+  // Runs the effects, like a mount does
+  flush();
   return { result, dispose };
 }
 
@@ -24,10 +26,12 @@ describe('useBrowserLanguage', () => {
     expect(result()).toBe('en-US');
     vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('fr-FR');
     window.dispatchEvent(new Event('languagechange'));
+    flush();
     expect(result()).toBe('fr-FR');
     dispose();
     vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('de-DE');
     window.dispatchEvent(new Event('languagechange'));
+    flush();
     expect(result()).toBe('fr-FR');
   });
 });
@@ -39,6 +43,7 @@ describe('usePreferredLanguages', () => {
     expect(result()).toEqual(['en-US', 'en']);
     vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['ja']);
     window.dispatchEvent(new Event('languagechange'));
+    flush();
     expect(result()).toEqual(['ja']);
     dispose();
   });
@@ -51,8 +56,10 @@ describe('useActiveElement', () => {
     const a = document.getElementById('a') as HTMLInputElement;
     const b = document.getElementById('b') as HTMLInputElement;
     a.focus();
+    flush();
     expect(result()).toBe(a);
     b.focus();
+    flush();
     expect(result()).toBe(b);
     dispose();
   });
@@ -62,9 +69,11 @@ describe('useActiveElement', () => {
     const { result, dispose } = run(() => useActiveElement());
     const a = document.getElementById('a') as HTMLInputElement;
     a.focus();
+    flush();
     expect(result()).toBe(a);
     a.remove();
     await new Promise(r => setTimeout(r, 0));
+    flush();
     expect(result()).toBe(document.body);
     dispose();
   });
@@ -76,6 +85,7 @@ describe('useActiveElement', () => {
     a.focus();
     a.remove();
     await new Promise(r => setTimeout(r, 0));
+    flush();
     expect(result()).toBe(a);
     dispose();
   });
@@ -89,6 +99,7 @@ describe('useActiveElement', () => {
     const deep = run(() => useActiveElement());
     const shallow = run(() => useActiveElement({ deep: false }));
     inner.focus();
+    flush();
     expect(deep.result()).toBe(inner);
     expect(shallow.result()).toBe(host);
     deep.dispose();
@@ -102,6 +113,7 @@ describe('useActiveElement', () => {
     a.focus();
     dispose();
     (document.getElementById('b') as HTMLInputElement).focus();
+    flush();
     expect(result()).toBe(a);
   });
 });

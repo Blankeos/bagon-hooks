@@ -3,7 +3,6 @@ import { ExampleBase } from '../example-base';
 import Code from './use-did-update.code.mdx';
 
 import { createSignal } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 
 export function UseDidUpdateExample() {
   const [signal, setSignal] = createSignal(0);
@@ -11,9 +10,6 @@ export function UseDidUpdateExample() {
   useDidUpdate(() => {
     console.log('Did Update', signal());
   }, signal);
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
 
   return (
     <ExampleBase
@@ -25,11 +21,10 @@ export function UseDidUpdateExample() {
           <br />
           <br />
           Unlike createEffect, this always has a dependency of signals (like React's useEffect) for
-          the reason that the only way to do this in Solid is using the on() + defer property under
-          the hood.
+          the reason that it runs a createEffect with the defer option under the hood.
         </>
       }
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-x-1 gap-y-2 rounded-md border p-3 py-10 text-center text-sm">
         <p class="max-w-xs text-center text-xs">

@@ -3,7 +3,6 @@ import { ExampleBase } from '../example-base';
 import Code from './use-timeout.code.mdx';
 
 import { createSignal } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 
 export function UseTimeoutExample() {
   const [awesomeState, setAwesomeState] = createSignal('not awesome');
@@ -11,15 +10,8 @@ export function UseTimeoutExample() {
     setAwesomeState('awesome');
   }, 1000);
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   return (
-    <ExampleBase
-      title="useTimeout"
-      description="Calls function in given timeout"
-      code={<Code components={components} />}
-    >
+    <ExampleBase title="useTimeout" description="Calls function in given timeout" code={<Code />}>
       <div class="flex h-full w-full flex-col items-center justify-center gap-x-3 gap-y-3 rounded-md border p-3 py-10 text-center">
         <p class="text-xl font-medium">You: {awesomeState()}</p>
         <p class="max-w-xs text-sm">

@@ -2,19 +2,14 @@ import { useCounter } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-counter.code.mdx';
 
-import { useMDXComponents } from 'solid-jsx';
-
 export function UseCounterExample() {
   const [count, { decrement, increment, reset, set }] = useCounter(5, { min: 1, max: 10 });
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
 
   return (
     <ExampleBase
       title="useCounter"
       description="A hook that returns a signal with a counter value and functions to increment, decrement, set and reset the counter."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-5 gap-x-1 rounded-md border p-3 py-10 text-center">
         <span>{count()}</span>

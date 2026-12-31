@@ -1,4 +1,5 @@
-import { Accessor, createSignal, getOwner, onCleanup } from 'solid-js';
+import { Accessor, createSignal, onCleanup } from 'solid-js';
+import { watchRemoval } from '../utils/watch-removal';
 
 function containsRelatedTarget(event: FocusEvent) {
   if (event.currentTarget instanceof HTMLElement && event.relatedTarget instanceof Node) {
@@ -52,13 +53,21 @@ export interface UseFocusWithinReturnValue<T extends HTMLElement = any> {
 export function useFocusWithin<T extends HTMLElement = any>(
   options: UseFocusWithinOptions = {},
 ): UseFocusWithinReturnValue<T> {
-  const [focused, _setFocused] = createSignal(false);
+  const [focused, _setFocused] = createSignal(false, { ownedWrite: true });
   let focusedFlag = false;
   let previousNode: T | null = null;
+
+  let stopWatching: (() => void) | null = null;
 
   const setFocused = (value: boolean) => {
     _setFocused(value);
     focusedFlag = value;
+
+    // The browser doesn't always fire `focusout` for a node that is removed while it has
+    // focus (e.g. by `<Show>`)
+    stopWatching?.();
+    stopWatching =
+      value && previousNode ? watchRemoval(previousNode, () => setFocused(false)) : null;
   };
 
   const handleFocusIn = (event: FocusEvent) => {
@@ -76,6 +85,9 @@ export function useFocusWithin<T extends HTMLElement = any>(
   };
 
   const detach = () => {
+    stopWatching?.();
+    stopWatching = null;
+
     if (previousNode) {
       previousNode.removeEventListener('focusin', handleFocusIn);
       previousNode.removeEventListener('focusout', handleFocusOut);
@@ -97,22 +109,11 @@ export function useFocusWithin<T extends HTMLElement = any>(
     }
 
     detach();
-    // Seed from the live focus state; a newly attached node may already contain focus
-    setFocused(containsFocus(node));
     node.addEventListener('focusin', handleFocusIn);
     node.addEventListener('focusout', handleFocusOut);
     previousNode = node;
-
-    // Solid never calls refs with `null`; when the element's owner is disposed
-    // (e.g. <Show> removes it), stop observing it and reset `focused`
-    if (getOwner()) {
-      onCleanup(() => {
-        if (previousNode === node) {
-          detach();
-          setFocused(false);
-        }
-      });
-    }
+    // Seed from the live focus state; a newly attached node may already contain focus
+    setFocused(containsFocus(node));
   };
 
   return { ref, focused };

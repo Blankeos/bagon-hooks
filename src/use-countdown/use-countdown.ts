@@ -2,9 +2,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  on,
-  onCleanup,
-  onMount,
+  onSettled,
   untrack,
   type Accessor,
 } from 'solid-js';
@@ -139,25 +137,38 @@ export function useCountdown(options: UseCountdownOptions = {}): UseCountdownRet
       const value = targetDate();
       return value === undefined || value === null ? null : getTargetTime(value);
     },
-    undefined,
     { equals: Object.is },
   );
   const resolvedAutoStart = () => options.autoStart ?? isTargetMode();
 
   const [count, setCount] = createSignal(untrack(() => (isTargetMode() ? 0 : clampedCountStart())));
   const [running, setRunning] = createSignal(false);
+  // Changes on every start, so `stop` and `start` in the same tick still restart the timer
+  const [session, setSession] = createSignal(0);
 
-  // Non-reactive boxes, read at event / tick time
+  // Non-reactive boxes, read at event / tick time. The signals above only update after the
+  // current tick, `isRunning` and `remaining` are always the latest.
+  let isRunning = false;
+  let remaining = untrack(count);
   let end = 0;
   let anchor = 0;
   let completed = false;
 
+  const updateRunning = (value: boolean) => {
+    isRunning = value;
+    setRunning(value);
+  };
+
+  const updateCount = (value: number) => {
+    remaining = value;
+    setCount(value);
+  };
+
   const syncToEnd = (nextEnd: number, alignToGrid = false) => {
     const exact = Number.isNaN(nextEnd) ? 0 : Math.max(0, nextEnd - Date.now());
     const step = untrack(interval);
-    const remaining = alignToGrid ? Math.ceil(exact / step) * step : exact;
     end = nextEnd;
-    setCount(remaining);
+    updateCount(alignToGrid ? Math.ceil(exact / step) * step : exact);
     return remaining;
   };
 
@@ -168,12 +179,12 @@ export function useCountdown(options: UseCountdownOptions = {}): UseCountdownRet
         return getTargetTime(target);
       }
 
-      const base = resume && count() > 0 ? count() : clampedCountStart();
+      const base = resume && remaining > 0 ? remaining : clampedCountStart();
       return Date.now() + base;
     });
 
   const complete = () => {
-    setRunning(false);
+    updateRunning(false);
     if (!completed && !Number.isNaN(end)) {
       completed = true;
       options.onComplete?.();
@@ -181,32 +192,33 @@ export function useCountdown(options: UseCountdownOptions = {}): UseCountdownRet
   };
 
   const start = () => {
-    if (untrack(running)) {
+    if (isRunning) {
       return;
     }
 
     if (syncToEnd(getEnd(true), untrack(isTargetMode)) > 0) {
       anchor = Date.now();
       completed = false;
-      setRunning(true);
+      updateRunning(true);
+      setSession(id => id + 1);
     } else {
       complete();
     }
   };
 
   const stop = () => {
-    if (untrack(running)) {
+    if (isRunning) {
       syncToEnd(end);
     }
-    setRunning(false);
+    updateRunning(false);
   };
 
   const reset = () => {
-    setRunning(false);
+    updateRunning(false);
     syncToEnd(getEnd(false));
   };
 
-  onMount(() => {
+  onSettled(() => {
     if (untrack(resolvedAutoStart)) {
       start();
     } else {
@@ -215,46 +227,47 @@ export function useCountdown(options: UseCountdownOptions = {}): UseCountdownRet
   });
 
   createEffect(
-    on(
-      targetTime,
-      time => {
-        if (time === null) {
-          reset();
-          return;
-        }
+    targetTime,
+    time => {
+      if (time === null) {
+        reset();
+        return;
+      }
 
-        if (syncToEnd(time, untrack(running)) <= 0) {
-          complete();
-        } else if (!untrack(running) && untrack(resolvedAutoStart)) {
-          start();
-        }
-      },
-      { defer: true },
-    ),
+      if (syncToEnd(time, isRunning) <= 0) {
+        complete();
+      } else if (!isRunning && untrack(resolvedAutoStart)) {
+        start();
+      }
+    },
+    { defer: true },
   );
 
   createEffect(
-    on(
-      clampedCountStart,
-      () => {
-        if (!untrack(isTargetMode) && !untrack(running)) {
-          syncToEnd(getEnd(false));
-        }
-      },
-      { defer: true },
-    ),
+    clampedCountStart,
+    () => {
+      if (!untrack(isTargetMode) && !isRunning) {
+        syncToEnd(getEnd(false));
+      }
+    },
+    { defer: true },
   );
 
-  createEffect(() => {
-    if (!running()) {
+  const getTimerInput = () => ({
+    session: session(),
+    active: running(),
+    step: interval(),
+    alignToEnd: isTargetMode(),
+    target: targetTime(),
+  });
+
+  createEffect(getTimerInput, ({ active, step, alignToEnd }) => {
+    if (!active) {
       return;
     }
 
-    const step = interval();
-    const alignToEnd = isTargetMode();
-    targetTime();
-
     let timeoutId = -1;
+    let disposed = false;
 
     const getGridInput = (): TickGridInput => ({
       now: Date.now(),
@@ -272,30 +285,38 @@ export function useCountdown(options: UseCountdownOptions = {}): UseCountdownRet
     };
 
     const tick = () => {
-      if (!untrack(running)) {
+      if (!isRunning) {
         return;
       }
 
-      const remaining = getGridRemaining(getGridInput());
-      if (remaining === untrack(count)) {
+      const nextRemaining = getGridRemaining(getGridInput());
+      if (nextRemaining === remaining) {
         // The timer fired a moment early, this value is already reported
-        scheduleAfter(remaining);
+        scheduleAfter(nextRemaining);
         return;
       }
 
-      setCount(remaining);
-      options.onTick?.(remaining);
+      updateCount(nextRemaining);
+      options.onTick?.(nextRemaining);
 
-      if (remaining <= 0) {
+      // `onTick` may have stopped the countdown or disposed its owner
+      if (disposed || !isRunning) {
+        return;
+      }
+
+      if (nextRemaining <= 0) {
         complete();
       } else {
-        scheduleAfter(remaining);
+        scheduleAfter(nextRemaining);
       }
     };
 
     timeoutId = window.setTimeout(tick, getNextTickDelay(getGridInput()));
 
-    onCleanup(() => window.clearTimeout(timeoutId));
+    return () => {
+      disposed = true;
+      window.clearTimeout(timeoutId);
+    };
   });
 
   const formatted = createMemo(() => formatCountdown(count()));

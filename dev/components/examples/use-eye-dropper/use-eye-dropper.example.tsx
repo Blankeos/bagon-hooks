@@ -4,19 +4,15 @@ import Code from './use-eye-dropper.code.mdx';
 
 import { IconEyeDropper } from 'dev/icons';
 import { Show } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 
 export function UseEyeDropperExample() {
   const { color, supported, pickColor } = useEyeDropper();
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
 
   return (
     <ExampleBase
       title="useEyeDropper"
       description="A hook that gives you the ability to open the browser's EyeDropper API and save it to a signal."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-5 rounded-md border p-3 py-10 text-center">
         <div class="flex items-center gap-x-2">

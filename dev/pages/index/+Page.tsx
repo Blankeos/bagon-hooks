@@ -1,7 +1,5 @@
 import packageJSON from 'src/../package.json';
-import { For, Show, createMemo, createSignal, onMount } from 'solid-js';
-import { createStore } from 'solid-js/store';
-import { usePageContext } from 'vike-solid/usePageContext';
+import { createMemo, createSignal, createStore, For, onSettled, Show } from 'solid-js';
 import { getHotkeyHandler, useHotkeys, useKeyboard, useLocalStorage } from 'src';
 import { Kbd } from 'dev/components/kbd';
 import { HOOKS_COUNT } from 'dev/constants/hooks-count';
@@ -100,11 +98,10 @@ function setQueryParam(value: string) {
 }
 
 export default function HomePage() {
-  const pageContext = usePageContext();
   const [searchInput, setSearchInput] = createSignal('');
 
-  onMount(() => {
-    const query = pageContext.urlParsed.search.query ?? '';
+  onSettled(() => {
+    const query = new URLSearchParams(window.location.search).get('query');
     if (!query) return;
     setSearchInput(query);
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -440,7 +437,7 @@ export default function HomePage() {
     {
       title: 'useWindowScroll',
       example: <UseWindowScrollExample />,
-    }
+    },
   ];
 
   const filteredList = createMemo(() => {
@@ -484,22 +481,30 @@ export default function HomePage() {
   useKeyboard({
     onKeyDown: event => {
       if (event.key === 'k') {
-        setKbdActiveStore('K', true);
+        setKbdActiveStore(store => {
+          store.K = true;
+        });
       }
       if (event.metaKey) {
-        setKbdActiveStore('cmd', true);
+        setKbdActiveStore(store => {
+          store.cmd = true;
+        });
       }
     },
     onKeyUp(event) {
       if (event.key === 'k') {
-        setKbdActiveStore('K', false);
+        setKbdActiveStore(store => {
+          store.K = false;
+        });
       }
       if (event.key === 'Meta') {
-        setKbdActiveStore('cmd', false);
+        setKbdActiveStore(store => {
+          store.cmd = false;
+        });
 
-        if (kbdActiveStore.K) {
-          setKbdActiveStore('K', false);
-        }
+        setKbdActiveStore(store => {
+          store.K = false;
+        });
       }
     },
   });

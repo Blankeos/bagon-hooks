@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, type Accessor } from 'solid-js';
+import { createEffect, createMemo, createSignal, untrack, type Accessor } from 'solid-js';
 import { useScrollDirection } from '../use-scroll-direction/use-scroll-direction';
 import { useWindowScroll } from '../use-window-scroll/use-window-scroll';
 
@@ -33,51 +33,56 @@ export function useHeadroom(input: UseHeadroomInput = {}): UseHeadroomReturnValu
   const scrollDirection = useScrollDirection();
   const [scroll] = useWindowScroll();
 
-  let options = input;
-  createEffect(() => {
-    options = input;
-  });
+  const getScrollState = () => {
+    // Only tracked: it is still 0 on the first run, so effects read `window.scrollY` instead
+    scroll();
+
+    return {
+      isScrollingUp: scrollDirection() === 'up',
+      fixedAt: input.fixedAt ?? 0,
+      scrollDistance: input.scrollDistance ?? 100,
+    };
+  };
 
   let isCurrentlyPinned = false;
   let wasFixed = false;
-  let prevIsFixed = isFixed(typeof window !== 'undefined' ? window.scrollY : 0, options.fixedAt ?? 0);
+  let prevIsFixed = isFixed(typeof window !== 'undefined' ? window.scrollY : 0, input.fixedAt ?? 0);
   let directionChangeScrollY = typeof window !== 'undefined' ? window.scrollY : 0;
   let progressAtDirectionChange = prevIsFixed ? 1 : 0;
   let prevIsScrollingUp = false;
 
-  const [scrollProgress, setScrollProgress] = createSignal(prevIsFixed ? 1 : 0);
+  // Start with the server's value so hydration matches; the effect below sets the real one
+  const [scrollProgress, setScrollProgress] = createSignal(
+    isFixed(0, untrack(() => input.fixedAt) ?? 0) ? 1 : 0,
+  );
 
-  createEffect(() => {
-    const scrollPosition = scroll().y;
-    const isScrollingUp = scrollDirection() === 'up';
-    const fixedAt = options.fixedAt ?? 0;
+  createEffect(getScrollState, ({ isScrollingUp, fixedAt }) => {
+    const scrollPosition = window.scrollY;
     const inFixedPosition = isFixed(scrollPosition, fixedAt);
 
     if (inFixedPosition && !isCurrentlyPinned) {
       isCurrentlyPinned = true;
-      options.onPin?.();
+      input.onPin?.();
     } else if (!inFixedPosition && isScrollingUp && !isCurrentlyPinned) {
       isCurrentlyPinned = true;
-      options.onPin?.();
+      input.onPin?.();
     } else if (!inFixedPosition && !isScrollingUp && isCurrentlyPinned) {
       isCurrentlyPinned = false;
-      options.onRelease?.();
+      input.onRelease?.();
     }
   });
 
-  createEffect(() => {
-    const currentlyInFixedZone = isFixed(scroll().y, options.fixedAt ?? 0);
+  createEffect(getScrollState, ({ fixedAt }) => {
+    const scrollPosition = window.scrollY;
+    const currentlyInFixedZone = isFixed(scrollPosition, fixedAt);
     if (currentlyInFixedZone && !wasFixed) {
-      options.onFix?.();
+      input.onFix?.();
     }
     wasFixed = currentlyInFixedZone;
   });
 
-  createEffect(() => {
-    const scrollPosition = scroll().y;
-    const isScrollingUp = scrollDirection() === 'up';
-    const fixedAt = options.fixedAt ?? 0;
-    const scrollDistance = options.scrollDistance ?? 100;
+  createEffect(getScrollState, ({ isScrollingUp, fixedAt, scrollDistance }) => {
+    const scrollPosition = window.scrollY;
     const currentlyFixed = isFixed(scrollPosition, fixedAt);
 
     // Detect fixed-zone transitions first. When leaving the fixed zone the baseline

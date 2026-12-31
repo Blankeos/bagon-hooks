@@ -1,5 +1,5 @@
-import { createRoot, createSignal, Show, type JSX } from 'solid-js';
-import { render as solidRender } from 'solid-js/web';
+import { render as solidRender, type JSX } from '@solidjs/web';
+import { createRoot, createSignal, flush, Show } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   useFullscreen,
@@ -17,21 +17,26 @@ function render(ui: () => JSX.Element) {
   const host = document.createElement('div');
   document.body.appendChild(host);
   const dispose = solidRender(ui, host);
+  flush();
   disposers.push(dispose);
   return dispose;
 }
 
 function run<T>(fn: () => T): T {
-  return createRoot(dispose => {
+  const result = createRoot(dispose => {
     disposers.push(dispose);
     return fn();
   });
+  flush();
+  return result;
 }
 
 const getByTestId = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLElement;
 
-const mouse = (target: EventTarget, type: string, init: MouseEventInit = {}) =>
+const mouse = (target: EventTarget, type: string, init: MouseEventInit = {}) => {
   target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, ...init }));
+  flush();
+};
 
 afterEach(() => {
   disposers.splice(0).forEach(dispose => dispose());
@@ -47,13 +52,18 @@ describe('use-toggle', () => {
     const [value, toggle] = run(() => useToggle([undefined, true, false] as const));
 
     toggle();
+    flush();
     expect(value()).toBe(true);
     toggle(undefined);
+    flush();
     expect(value()).toBeUndefined();
     toggle();
+    flush();
     toggle();
+    flush();
     expect(value()).toBe(false);
     toggle();
+    flush();
     expect(value()).toBeUndefined();
   });
 
@@ -63,6 +73,7 @@ describe('use-toggle', () => {
     const [value, toggle] = run(() => useToggle(options));
 
     toggle(undefined);
+    flush();
     expect(value()).toBe('b');
   });
 
@@ -70,10 +81,13 @@ describe('use-toggle', () => {
     const [value, toggle] = run(() => useToggle(['light', 'dark', 'auto']));
 
     toggle('auto');
+    flush();
     expect(value()).toBe('auto');
     toggle(current => (current === 'auto' ? 'dark' : 'light'));
+    flush();
     expect(value()).toBe('dark');
     toggle();
+    flush();
     expect(value()).toBe('auto');
   });
 });
@@ -82,6 +96,7 @@ describe('storage: key removed by another document', () => {
   function removeElsewhere(storage: Storage, key: string) {
     storage.removeItem(key);
     window.dispatchEvent(new StorageEvent('storage', { storageArea: storage, key }));
+    flush();
   }
 
   it.each([
@@ -112,7 +127,10 @@ describe('storage: key removed by another document', () => {
         deserialize: raw => JSON.parse(raw!),
       }),
     );
-    setValue('name', 'edited');
+    setValue(draft => {
+      draft.name = 'edited';
+    });
+    flush();
 
     removeElsewhere(localStorage, 'test');
     expect(value.name).toBe('default');
@@ -135,8 +153,10 @@ describe('use-fullscreen', () => {
     delete (document as any).fullscreenElement;
   });
 
-  const change = (target: EventTarget) =>
+  const change = (target: EventTarget) => {
     target.dispatchEvent(new Event('fullscreenchange', { bubbles: true }));
+    flush();
+  };
 
   function setup() {
     const [target, setTarget] = createSignal<'first' | 'second' | null>('first');
@@ -166,6 +186,7 @@ describe('use-fullscreen', () => {
   it('resets when the target is removed', () => {
     const { setTarget, fullscreen } = setup();
     setTarget(null);
+    flush();
     // Browsers exit fullscreen and dispatch the event on the document for a detached element
     fullscreenElement = null;
     change(document);
@@ -176,9 +197,11 @@ describe('use-fullscreen', () => {
     const { setTarget, fullscreen } = setup();
     const first = getByTestId('first');
     setTarget('second');
+    flush();
     expect(fullscreen()).toBe(false);
 
     first.dispatchEvent(new Event('fullscreenchange'));
+    flush();
     expect(fullscreen()).toBe(false);
   });
 
@@ -203,10 +226,13 @@ describe('use-throttled-value', () => {
     const value = run(() => useThrottledValue(source, 1000));
 
     setSource('updated');
+    flush();
     expect(value()).toBe('updated');
     setSource('updated-2');
+    flush();
     expect(value()).toBe('updated');
     vi.advanceTimersByTime(1000);
+    flush();
     expect(value()).toBe('updated-2');
   });
 
@@ -215,9 +241,12 @@ describe('use-throttled-value', () => {
     const value = run(() => useThrottledValue(source, 1000));
 
     setSource(-0);
+    flush();
     expect(value()).toBe(-0);
     setSource(0);
+    flush();
     vi.advanceTimersByTime(1000);
+    flush();
     expect(value()).toBe(0);
   });
 });
@@ -264,11 +293,27 @@ describe('use-move', () => {
     expect(calls).toEqual([]);
   });
 
+  it('ends the drag when the target is removed', async () => {
+    const { calls, setShown, active } = setup();
+    mouse(getByTestId('target'), 'mousedown', { clientX: 30, clientY: 50 });
+    setShown(false);
+    flush();
+    await Promise.resolve(); // the removal is seen by a MutationObserver
+    flush();
+    expect(active()).toBe(false);
+
+    mouse(document, 'mouseup');
+    vi.advanceTimersByTime(20);
+    expect(calls).toEqual([]);
+  });
+
   it('can drag a replacement after the target is swapped during a drag', () => {
     const { calls, setShown, active, mock } = setup();
     mouse(getByTestId('target'), 'mousedown', { clientX: 30, clientY: 50 });
     setShown(false);
+    flush();
     setShown(true);
+    flush();
     mock();
     expect(active()).toBe(false);
 

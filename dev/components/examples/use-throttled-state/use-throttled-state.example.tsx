@@ -2,19 +2,14 @@ import { useThrottledState } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-throttled-state.code.mdx';
 
-import { useMDXComponents } from 'solid-jsx';
-
 export function UseThrottledStateExample() {
   const [value, setValue] = useThrottledState('', 500);
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
 
   return (
     <ExampleBase
       title="useThrottledState"
       description="Like createSignal but the setter is throttled."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center text-sm">
         <input

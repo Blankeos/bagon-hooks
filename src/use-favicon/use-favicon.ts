@@ -1,4 +1,4 @@
-import { Accessor, createEffect, createSignal } from 'solid-js';
+import { Accessor, createEffect, createSignal, untrack } from 'solid-js';
 
 const MIME_TYPES: Record<string, string> = {
   ico: 'image/x-icon',
@@ -16,35 +16,36 @@ const MIME_TYPES: Record<string, string> = {
  * 2. Pass an accessor (it will use the effect based on the accessor).
  */
 export function useFavicon(url?: Accessor<string>) {
-  const [currentFaviconUrl, setCurrentFaviconUrl] = createSignal<string | undefined>(url?.());
-  const [linkRef, setLinkRef] = createSignal<HTMLLinkElement>();
+  const [currentFaviconUrl, setCurrentFaviconUrl] = createSignal<string | undefined>(
+    url && untrack(url),
+  );
+  let link: HTMLLinkElement | undefined;
 
   function setFaviconInHTML(faviconUrl: string) {
     if (!faviconUrl) return;
 
-    if (!linkRef()) {
+    if (!link) {
       const existingElements = document.querySelectorAll<HTMLLinkElement>('link[rel*="icon"]');
       existingElements.forEach(element => document.head.removeChild(element));
 
       const element = document.createElement('link');
       element.rel = 'shortcut icon';
-      setLinkRef(element);
+      link = element;
       document.querySelector('head')!.appendChild(element);
     }
 
     const splittedUrl = faviconUrl.split('.');
-    linkRef()?.setAttribute(
-      'type',
-      MIME_TYPES[splittedUrl?.[splittedUrl.length - 1]?.toLowerCase()!]!,
-    );
-    linkRef()?.setAttribute('href', faviconUrl);
+    link.setAttribute('type', MIME_TYPES[splittedUrl?.[splittedUrl.length - 1]?.toLowerCase()!]!);
+    link.setAttribute('href', faviconUrl);
     setCurrentFaviconUrl(faviconUrl);
   }
 
-  createEffect(() => {
-    if (!url) return;
-    setFaviconInHTML(url());
-  });
+  createEffect(
+    () => url?.(),
+    faviconUrl => {
+      if (faviconUrl) setFaviconInHTML(faviconUrl);
+    },
+  );
 
   return [currentFaviconUrl, setFaviconInHTML] as const;
 }

@@ -38,16 +38,17 @@ export function useSet<T>(values?: Iterable<T>): UseSetReturn<T> {
   const [set, setSet] = createSignal(new Set<T>(values), { equals: false });
 
   const add = (value: T) => {
-    const next = new Set(set());
-    next.add(value);
-    setSet(next);
-    return next;
+    // The updater gets the latest set, even when it was set earlier in the same tick
+    return setSet((current) => new Set(current).add(value));
   };
 
   const _delete = (value: T) => {
-    const next = new Set(set());
-    const result = next.delete(value);
-    setSet(next);
+    let result = false;
+    setSet((current) => {
+      const next = new Set(current);
+      result = next.delete(value);
+      return next;
+    });
     return result;
   };
 

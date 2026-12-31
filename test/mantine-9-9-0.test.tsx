@@ -1,5 +1,5 @@
-import { createRoot, createSignal } from 'solid-js';
-import { render } from 'solid-js/web';
+import { createRoot, createSignal, flush } from 'solid-js';
+import { render } from '@solidjs/web';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { normalizeRadialValue, useCountdown, useTilt } from '../src';
 import type { UseCountdownOptions, UseTiltOptions } from '../src';
@@ -10,6 +10,8 @@ function run<T>(fn: () => T): { result: T; dispose: () => void } {
     dispose = d;
     return fn();
   });
+  // Runs the effects, like a mount does
+  flush();
   return { result, dispose };
 }
 
@@ -83,10 +85,13 @@ describe('Mantine 9.9.0: use-countdown', () => {
   it('counts down without drift after start is called', () => {
     const hook = mount({ countStart: 3000, interval: 1000 });
     hook.start();
+    flush();
     expect(hook.running()).toBe(true);
     vi.advanceTimersByTime(1000);
+    flush();
     expect(hook.count()).toBe(2000);
     vi.advanceTimersByTime(1000);
+    flush();
     expect(hook.count()).toBe(1000);
   });
 
@@ -94,7 +99,9 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const onComplete = vi.fn();
     const hook = mount({ countStart: 2000, interval: 1000, onComplete });
     hook.start();
+    flush();
     vi.advanceTimersByTime(3000);
+    flush();
     expect(hook.count()).toBe(0);
     expect(hook.running()).toBe(false);
     expect(onComplete).toHaveBeenCalledTimes(1);
@@ -106,6 +113,7 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const onTick = vi.fn();
     const hook = mount({ countStart: 3000, interval: 1000, onTick });
     hook.start();
+    flush();
     vi.advanceTimersByTime(2000);
     expect(onTick).toHaveBeenNthCalledWith(1, 2000);
     expect(onTick).toHaveBeenNthCalledWith(2, 1000);
@@ -114,34 +122,47 @@ describe('Mantine 9.9.0: use-countdown', () => {
   it('stop keeps the current count and resumes from it', () => {
     const hook = mount({ countStart: 5000, interval: 1000 });
     hook.start();
+    flush();
     vi.advanceTimersByTime(2000);
+    flush();
     expect(hook.count()).toBe(3000);
     hook.stop();
+    flush();
     expect(hook.running()).toBe(false);
     vi.advanceTimersByTime(5000);
+    flush();
     expect(hook.count()).toBe(3000);
     hook.start();
+    flush();
     vi.advanceTimersByTime(1000);
+    flush();
     expect(hook.count()).toBe(2000);
   });
 
   it('snapshots the accurate remaining time when stopped between ticks', () => {
     const hook = mount({ countStart: 5000, interval: 1000 });
     hook.start();
+    flush();
     vi.advanceTimersByTime(1500);
+    flush();
     expect(hook.count()).toBe(4000);
     hook.stop();
+    flush();
     expect(hook.count()).toBe(3500);
     hook.start();
+    flush();
     vi.advanceTimersByTime(1000);
+    flush();
     expect(hook.count()).toBe(2500);
   });
 
   it('reset stops the countdown and restores the initial count', () => {
     const hook = mount({ countStart: 5000, interval: 1000 });
     hook.start();
+    flush();
     vi.advanceTimersByTime(2000);
     hook.reset();
+    flush();
     expect(hook.count()).toBe(5000);
     expect(hook.running()).toBe(false);
   });
@@ -149,47 +170,62 @@ describe('Mantine 9.9.0: use-countdown', () => {
   it('restarts from countStart when reset and start are called together', () => {
     const hook = mount({ countStart: 5000, interval: 1000 });
     hook.start();
+    flush();
     vi.advanceTimersByTime(2000);
     hook.reset();
     hook.start();
+    flush();
     expect(hook.count()).toBe(5000);
     vi.advanceTimersByTime(1000);
+    flush();
     expect(hook.count()).toBe(4000);
   });
 
   it('ignores repeated start calls while running', () => {
     const hook = mount({ countStart: 5000, interval: 1000 });
     hook.start();
+    flush();
     vi.advanceTimersByTime(2000);
     hook.start();
+    flush();
     vi.advanceTimersByTime(1000);
+    flush();
     expect(hook.count()).toBe(2000);
   });
 
   it('restarts from countStart after reaching 0 in countStart mode', () => {
     const hook = mount({ countStart: 2000, interval: 1000 });
     hook.start();
+    flush();
     vi.advanceTimersByTime(2000);
+    flush();
     expect(hook.count()).toBe(0);
     expect(hook.running()).toBe(false);
     hook.start();
+    flush();
     expect(hook.count()).toBe(2000);
     expect(hook.running()).toBe(true);
     vi.advanceTimersByTime(1000);
+    flush();
     expect(hook.count()).toBe(1000);
   });
 
   it('restarts from countStart after a paused and resumed run reaches 0', () => {
     const hook = mount({ countStart: 10_000, interval: 1000 });
     hook.start();
+    flush();
     vi.advanceTimersByTime(3000);
     hook.stop();
+    flush();
     expect(hook.count()).toBe(7000);
     hook.start();
+    flush();
     vi.advanceTimersByTime(7000);
+    flush();
     expect(hook.count()).toBe(0);
     expect(hook.running()).toBe(false);
     hook.start();
+    flush();
     expect(hook.count()).toBe(10_000);
   });
 
@@ -197,10 +233,14 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const [countStart, setCountStart] = createSignal(5000);
     const hook = mount({ countStart, interval: 1000 });
     hook.start();
+    flush();
     setCountStart(8000);
+    flush();
     vi.advanceTimersByTime(5000);
+    flush();
     expect(hook.count()).toBe(0);
     hook.start();
+    flush();
     expect(hook.count()).toBe(8000);
   });
 
@@ -220,6 +260,7 @@ describe('Mantine 9.9.0: use-countdown', () => {
     expect(hook.running()).toBe(true);
     expect(hook.count()).toBe(5000);
     vi.advanceTimersByTime(2000);
+    flush();
     expect(hook.count()).toBe(3000);
   });
 
@@ -227,6 +268,7 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const onComplete = vi.fn();
     const hook = mount({ targetDate: new Date(Date.now() + 3000), interval: 1000, onComplete });
     vi.advanceTimersByTime(3000);
+    flush();
     expect(hook.count()).toBe(0);
     expect(hook.running()).toBe(false);
     expect(onComplete).toHaveBeenCalledTimes(1);
@@ -239,6 +281,7 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const hook = mount({ targetDate, interval: 1000 });
     expect(hook.count()).toBe(3000);
     setTargetDate(new Date(Date.now() + 10_000));
+    flush();
     expect(hook.count()).toBe(10_000);
   });
 
@@ -248,6 +291,7 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const [targetDate, setTargetDate] = createSignal<Date>(new Date(time));
     const hook = mount({ targetDate, interval: 1000, autoStart: false, onComplete });
     setTargetDate(new Date(time));
+    flush();
     expect(hook.running()).toBe(false);
   });
 
@@ -256,9 +300,11 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const hook = mount({ targetDate, interval: 1000 });
     expect(hook.running()).toBe(false);
     setTargetDate(new Date(Date.now() + 5000));
+    flush();
     expect(hook.running()).toBe(true);
     expect(hook.count()).toBe(5000);
     vi.advanceTimersByTime(2000);
+    flush();
     expect(hook.count()).toBe(3000);
   });
 
@@ -268,6 +314,7 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const hook = mount({ targetDate, interval: 1000, onComplete });
     expect(hook.running()).toBe(true);
     setTargetDate(new Date(Date.now() - 1000));
+    flush();
     expect(hook.count()).toBe(0);
     expect(hook.running()).toBe(false);
     expect(onComplete).toHaveBeenCalledTimes(1);
@@ -278,6 +325,7 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const hook = mount({ targetDate, interval: 1000 });
     expect(hook.running()).toBe(true);
     setTargetDate(undefined);
+    flush();
     expect(hook.running()).toBe(false);
   });
 
@@ -289,11 +337,15 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const hook = mount({ targetDate, countStart, interval: 1000 });
     expect(hook.count()).toBe(30_000);
     setCountStart(8000);
+    flush();
     setTargetDate(undefined);
+    flush();
     expect(hook.running()).toBe(false);
     expect(hook.count()).toBe(8000);
     hook.start();
+    flush();
     vi.advanceTimersByTime(1000);
+    flush();
     expect(hook.count()).toBe(7000);
   });
 
@@ -301,17 +353,21 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const hook = mount({ countStart: 3000, autoStart: true });
     expect(hook.running()).toBe(true);
     vi.advanceTimersByTime(1000);
+    flush();
     expect(hook.count()).toBe(2000);
   });
 
   it('reset in targetDate mode stops and restores the time remaining until targetDate', () => {
     const hook = mount({ targetDate: new Date(Date.now() + 10_000), interval: 1000 });
     vi.advanceTimersByTime(3000);
+    flush();
     expect(hook.count()).toBe(7000);
     hook.reset();
+    flush();
     expect(hook.running()).toBe(false);
     expect(hook.count()).toBe(7000);
     vi.advanceTimersByTime(2000);
+    flush();
     expect(hook.count()).toBe(7000);
   });
 
@@ -325,9 +381,11 @@ describe('Mantine 9.9.0: use-countdown', () => {
     expect(hook.count()).toBe(10_000);
     vi.advanceTimersByTime(2000);
     hook.start();
+    flush();
     expect(hook.running()).toBe(true);
     expect(hook.count()).toBe(8000);
     vi.advanceTimersByTime(1000);
+    flush();
     expect(hook.count()).toBe(7000);
   });
 
@@ -349,7 +407,9 @@ describe('Mantine 9.9.0: use-countdown', () => {
     expect(hook.count()).toBe(0);
     expect(hook.running()).toBe(false);
     hook.start();
+    flush();
     vi.advanceTimersByTime(3000);
+    flush();
     expect(hook.count()).toBe(0);
     expect(hook.running()).toBe(false);
     expect(onComplete).not.toHaveBeenCalled();
@@ -362,9 +422,11 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const hook = mount({ targetDate, interval: 1000, onComplete });
     expect(hook.count()).toBe(0);
     setTargetDate(new Date(Date.now() + 5000));
+    flush();
     expect(hook.running()).toBe(true);
     expect(hook.count()).toBe(5000);
     vi.advanceTimersByTime(1000);
+    flush();
     expect(hook.count()).toBe(4000);
     expect(onComplete).not.toHaveBeenCalled();
   });
@@ -374,6 +436,7 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const [targetDate, setTargetDate] = createSignal<Date | string>(new Date(Date.now() + 5000));
     const hook = mount({ targetDate, interval: 1000, onComplete });
     setTargetDate('not a date');
+    flush();
     expect(hook.count()).toBe(0);
     expect(hook.running()).toBe(false);
     expect(onComplete).not.toHaveBeenCalled();
@@ -383,9 +446,12 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const [countStart, setCountStart] = createSignal(30_000);
     const hook = mount({ countStart, interval: 1000 });
     setCountStart(60_000);
+    flush();
     expect(hook.count()).toBe(60_000);
     hook.start();
+    flush();
     vi.advanceTimersByTime(1000);
+    flush();
     expect(hook.count()).toBe(59_000);
   });
 
@@ -393,10 +459,13 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const [countStart, setCountStart] = createSignal(30_000);
     const hook = mount({ countStart, interval: 1000 });
     hook.start();
+    flush();
     vi.advanceTimersByTime(2000);
     setCountStart(60_000);
+    flush();
     expect(hook.running()).toBe(true);
     vi.advanceTimersByTime(1000);
+    flush();
     expect(hook.count()).toBe(27_000);
   });
 
@@ -404,13 +473,18 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const [countStart, setCountStart] = createSignal(30_000);
     const hook = mount({ countStart, interval: 1000 });
     hook.start();
+    flush();
     vi.advanceTimersByTime(15_000);
     hook.stop();
+    flush();
     expect(hook.count()).toBe(15_000);
     setCountStart(45_000);
+    flush();
     expect(hook.count()).toBe(45_000);
     hook.start();
+    flush();
     vi.advanceTimersByTime(1000);
+    flush();
     expect(hook.count()).toBe(44_000);
   });
 
@@ -419,6 +493,7 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const hook = mount({ targetDate: new Date(Date.now() - 1000), onComplete });
     hook.start();
     hook.start();
+    flush();
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
@@ -427,6 +502,7 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const hook = mount({ countStart: 0, onComplete });
     hook.start();
     hook.start();
+    flush();
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
@@ -463,6 +539,7 @@ describe('Mantine 9.9.0: use-countdown', () => {
     [1, 3, 2, 1, 2].forEach(lateness => {
       offset += lateness;
       vi.advanceTimersByTime(1000);
+      flush();
       counts.push(hook.count());
       seconds.push(hook.formatted().seconds);
     });
@@ -479,9 +556,11 @@ describe('Mantine 9.9.0: use-countdown', () => {
     vi.spyOn(Date, 'now').mockImplementation(() => fakeNow() + offset);
     offset = 600;
     vi.advanceTimersByTime(1000);
+    flush();
     counts.push(hook.count());
     [1400, 1000, 1000].forEach(step => {
       vi.advanceTimersByTime(step);
+      flush();
       counts.push(hook.count());
     });
     expect(counts).toEqual([5000, 3000, 2000, 1000, 0]);
@@ -494,6 +573,7 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const counts = [hook.count()];
     [998, 1000, 1000].forEach(step => {
       vi.advanceTimersByTime(step);
+      flush();
       counts.push(hook.count());
       seconds.push(hook.formatted().seconds);
     });
@@ -511,6 +591,7 @@ describe('Mantine 9.9.0: use-countdown', () => {
     [2, 1, 3].forEach(lateness => {
       offset += lateness;
       vi.advanceTimersByTime(1000);
+      flush();
       counts.push(hook.count());
     });
     expect(counts).toEqual([2500, 1500, 500, 0]);
@@ -545,6 +626,7 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const fakeNow = Date.now.bind(Date);
     const clock = vi.spyOn(Date, 'now').mockImplementation(() => fakeNow() + 600);
     vi.advanceTimersByTime(1000);
+    flush();
     expect(hook.count()).toBe(last);
     expect(hook.running()).toBe(true);
     expect(onComplete).not.toHaveBeenCalled();
@@ -552,6 +634,7 @@ describe('Mantine 9.9.0: use-countdown', () => {
     vi.advanceTimersByTime(last === 1000 ? 399 : 199);
     expect(onComplete).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
+    flush();
     expect(hook.count()).toBe(0);
     expect(onComplete).toHaveBeenCalledTimes(1);
     expect(onTick.mock.calls.map(([count]) => count)).toEqual([last, 0]);
@@ -581,9 +664,11 @@ describe('Mantine 9.9.0: use-countdown', () => {
     const onComplete = vi.fn();
     const hook = mount({ countStart: 2500, interval: 1000, autoStart: true, onTick, onComplete });
     vi.advanceTimersByTime(2000);
+    flush();
     expect(hook.count()).toBe(500);
     expect(onComplete).not.toHaveBeenCalled();
     vi.advanceTimersByTime(500);
+    flush();
     expect(hook.count()).toBe(0);
     expect(onComplete).toHaveBeenCalledTimes(1);
     expect(onTick.mock.calls.map(([count]) => count)).toEqual([1500, 500, 0]);
@@ -655,20 +740,24 @@ describe('Mantine 9.9.0: use-tilt', () => {
   it('computes roll and tilt from the cursor position relative to the target center', () => {
     const target = mountTarget();
     mouseMove(target, 150, 25);
+    flush();
     expect(target.textContent).toBe('mouse 0.25 0.25');
     mouseMove(target, 100, 50);
+    flush();
     expect(target.textContent).toBe('mouse 0 0');
   });
 
   it('applies mouse adjust functions to the raw values', () => {
     const target = mountTarget({ mouseRollAdjust: v => v * 2, mouseTiltAdjust: v => v * 4 });
     mouseMove(target, 150, 25);
+    flush();
     expect(target.textContent).toBe('mouse 0.5 1');
   });
 
   it('does not update when the target has no size', () => {
     const target = mountTarget(undefined, false);
     mouseMove(target, 150, 25);
+    flush();
     expect(target.textContent).toBe('mouse 0 0');
   });
 
@@ -676,6 +765,7 @@ describe('Mantine 9.9.0: use-tilt', () => {
     const target = mountTarget();
     mouseMove(target, 150, 25);
     target.dispatchEvent(new MouseEvent('mouseleave'));
+    flush();
     expect(target.textContent).toBe('mouse 0 0');
   });
 
@@ -683,34 +773,41 @@ describe('Mantine 9.9.0: use-tilt', () => {
     const target = mountTarget({ resetOnLeave: false });
     mouseMove(target, 150, 25);
     target.dispatchEvent(new MouseEvent('mouseleave'));
+    flush();
     expect(target.textContent).toBe('mouse 0.25 0.25');
   });
 
   it('reacts to pointer movement anywhere on the page when trackWindow is true', () => {
     const target = mountTarget({ trackWindow: true });
     mouseMove(window, 150, 25);
+    flush();
     expect(target.textContent).toBe('mouse 0.25 0.25');
   });
 
   it('switches source to deviceOrientation and computes roll/tilt from beta/gamma', () => {
     const target = mountTarget();
     fireOrientation(45, -90);
+    flush();
     expect(target.textContent).toBe('deviceOrientation -0.5 -1');
   });
 
   it('ignores empty or zero device orientation readings before the source is active', () => {
     const target = mountTarget();
     fireOrientation(null, null);
+    flush();
     expect(target.textContent).toBe('mouse 0 0');
     fireOrientation(0, 0);
+    flush();
     expect(target.textContent).toBe('mouse 0 0');
   });
 
   it('processes neutral readings once device orientation is active', () => {
     const target = mountTarget();
     fireOrientation(45, 90);
+    flush();
     expect(target.textContent).toBe('deviceOrientation -0.5 1');
     fireOrientation(0, 0);
+    flush();
     expect(target.textContent).toBe('deviceOrientation 0 0');
   });
 
@@ -718,6 +815,7 @@ describe('Mantine 9.9.0: use-tilt', () => {
     const target = mountTarget();
     fireOrientation(90, 90);
     mouseMove(target, 150, 25);
+    flush();
     expect(target.textContent).toBe('deviceOrientation -1 1');
   });
 
@@ -727,6 +825,7 @@ describe('Mantine 9.9.0: use-tilt', () => {
       deviceOrientationTiltAdjust: v => v + 1,
     });
     fireOrientation(45, 45);
+    flush();
     expect(target.textContent).toBe('deviceOrientation -1 1.5');
   });
 
@@ -745,12 +844,17 @@ describe('Mantine 9.9.0: use-tilt', () => {
     const [trackWindow, setTrackWindow] = createSignal(false);
     const target = mountTarget({ trackWindow });
     setTrackWindow(true);
+    flush();
     mouseMove(window, 150, 25);
+    flush();
     expect(target.textContent).toBe('mouse 0.25 0.25');
     setTrackWindow(false);
+    flush();
     mouseMove(window, 100, 50);
+    flush();
     expect(target.textContent).toBe('mouse 0.25 0.25');
     mouseMove(target, 100, 50);
+    flush();
     expect(target.textContent).toBe('mouse 0 0');
   });
 });

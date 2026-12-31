@@ -2,21 +2,17 @@ import { useSessionStorage } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-session-storage.code.mdx';
 
-import { useMDXComponents } from 'solid-jsx';
-
 export function UseSessionStorageExample() {
-  const [value, setValue, removeValue] = useSessionStorage('bagon-session-demo', {
+  const [value, setValue, removeValue] = useSessionStorage({
+    key: 'bagon-session-demo',
     defaultValue: 'hello session',
   });
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
 
   return (
     <ExampleBase
       title="useSessionStorage"
       description="Persist a signal value in sessionStorage (cleared when the tab closes)."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center text-sm">
         <input

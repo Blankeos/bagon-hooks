@@ -1,11 +1,9 @@
 ```tsx
 import { useInputState } from 'bagon-hooks';
 
-
 export function UseInputStateExample() {
   const [input, handleInput] = useInputState('');
   const [checkbox, handleCheckbox] = useInputState(false);
-
 
   return (
       <div class="flex h-full w-full flex-col items-center justify-center gap-x-1 gap-y-2 rounded-md border p-3 py-10 text-center text-sm">

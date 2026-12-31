@@ -18,18 +18,19 @@ export function useMap<K, V>(initialState?: Iterable<[K, V]>): UseMapReturn<K, V
   const [map, setMap] = createSignal(new Map<K, V>(initialState), { equals: false });
 
   const set = (key: K, value: V) => {
-    const next = new Map(map());
-    next.set(key, value);
-    setMap(next);
-    return next;
+    // The updater gets the latest map, even when it was set earlier in the same tick
+    return setMap((current) => new Map(current).set(key, value));
   };
 
   const get = (key: K) => map().get(key);
 
   const _delete = (key: K) => {
-    const next = new Map(map());
-    const result = next.delete(key);
-    setMap(next);
+    let result = false;
+    setMap((current) => {
+      const next = new Map(current);
+      result = next.delete(key);
+      return next;
+    });
     return result;
   };
 

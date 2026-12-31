@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup, type Accessor } from 'solid-js';
+import { createEffect, createSignal, type Accessor } from 'solid-js';
 
 export interface UseActiveElementOptions {
   /** If set, pierces shadow roots to return the truly-focused element inside web components @default true */
@@ -24,13 +24,16 @@ function getActiveElement(deep: boolean): Element | null {
  * Tracks the element that currently has focus.
  */
 export function useActiveElement<T extends Element = Element>(
-  options?: UseActiveElementOptions
+  options?: UseActiveElementOptions,
 ): Accessor<T | null> {
   const [activeElement, setActiveElement] = createSignal<T | null>(null);
 
-  createEffect(() => {
-    const deep = options?.deep ?? true;
-    const triggerOnRemoval = options?.triggerOnRemoval ?? true;
+  const getOptions = () => ({
+    deep: options?.deep ?? true,
+    triggerOnRemoval: options?.triggerOnRemoval ?? true,
+  });
+
+  createEffect(getOptions, ({ deep, triggerOnRemoval }) => {
     let observer: MutationObserver | null = null;
 
     const observeRemovals = () => {
@@ -75,12 +78,12 @@ export function useActiveElement<T extends Element = Element>(
     window.addEventListener('focusout', update);
     window.addEventListener('blur', handleBlur, true);
 
-    onCleanup(() => {
+    return () => {
       window.removeEventListener('focusin', update);
       window.removeEventListener('focusout', update);
       window.removeEventListener('blur', handleBlur, true);
       observer?.disconnect();
-    });
+    };
   });
 
   return activeElement;

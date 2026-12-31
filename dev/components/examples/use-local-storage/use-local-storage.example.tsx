@@ -3,16 +3,12 @@ import { ExampleBase } from '../example-base';
 import Code from './use-local-storage.code.mdx';
 
 import { FlowProps } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 
 export function UseLocalStorageExample() {
   const [value, setValue] = useLocalStorage({
     key: 'favorite-fruit',
     defaultValue: 'apple',
   });
-
-  // @ts-ignore
-  const components: any = useMDXComponents();
 
   return (
     <ExampleBase
@@ -27,7 +23,7 @@ export function UseLocalStorageExample() {
           To test, try changing the value with two tabs open.
         </>
       }
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center transition-colors">
         <div class="flex flex-wrap gap-3">

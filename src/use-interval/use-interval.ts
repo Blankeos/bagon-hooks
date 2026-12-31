@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup } from 'solid-js';
+import { createSignal, onSettled } from 'solid-js';
 
 interface UseIntervalOptions {
   /** If set, the interval will start automatically when the component is mounted, `false` by default */
@@ -31,17 +31,15 @@ export function useInterval(
   };
 
   const toggle = () => {
-    active() ? stop() : start();
+    intervalRef ? stop() : start();
   };
 
-  createEffect(() => {
+  onSettled(() => {
     if (autoInvoke) {
       start();
     }
 
-    onCleanup(() => {
-      stop();
-    });
+    return stop;
   });
 
   return { start, stop, toggle, active };

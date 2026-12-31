@@ -1,5 +1,4 @@
 import { For } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 import { useRovingIndex } from 'src';
 import { ExampleBase } from '../example-base';
 import Code from './use-roving-index.code.mdx';
@@ -13,14 +12,11 @@ export function UseRovingIndexExample() {
     isItemDisabled: i => ITEMS[i] === 'Library',
   });
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   return (
     <ExampleBase
       title="useRovingIndex"
       description="Manage keyboard-navigable roving tabindex for toolbars, menus, and grids."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center">
         <p class="text-xs text-neutral-500">
@@ -34,10 +30,12 @@ export function UseRovingIndexExample() {
                 type="button"
                 {...getItemProps({ index: i() })}
                 disabled={label === 'Library'}
-                class="rounded-md border px-2 py-1 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-90 disabled:opacity-40"
-                classList={{
-                  'bg-primary text-white border-transparent': focusedIndex() === i(),
-                }}
+                class={[
+                  'rounded-md border px-2 py-1 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-90 disabled:opacity-40',
+                  {
+                    'border-transparent bg-primary text-white': focusedIndex() === i(),
+                  },
+                ]}
               >
                 {label}
               </button>

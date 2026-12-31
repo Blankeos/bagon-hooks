@@ -1,4 +1,4 @@
-import { onCleanup, onMount } from 'solid-js';
+import { onSettled } from 'solid-js';
 
 /**
  * Use this for more general keyboard events, as opposed to `useHotkeys`.
@@ -8,7 +8,7 @@ export function useKeyboard(props: {
   onKeyDown?: (event: KeyboardEvent) => void;
   onKeyUp?: (event: KeyboardEvent) => void;
 }) {
-  onMount(() => {
+  onSettled(() => {
     const onKeyDownListener = (event: KeyboardEvent) => {
       if (props.isDisabled) return;
       props.onKeyDown?.(event);
@@ -21,9 +21,9 @@ export function useKeyboard(props: {
 
     window.addEventListener('keydown', onKeyDownListener);
     window.addEventListener('keyup', onKeyUpListener);
-    onCleanup(() => {
+    return () => {
       window.removeEventListener('keydown', onKeyDownListener);
       window.removeEventListener('keyup', onKeyUpListener);
-    });
+    };
   });
 }

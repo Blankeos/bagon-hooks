@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onCleanup } from 'solid-js';
+import { createEffect, createSignal } from 'solid-js';
 
 /**
  * A hook that returns true if the mouse is currently hovering over an element;
@@ -6,7 +6,7 @@ import { createEffect, createSignal, onCleanup } from 'solid-js';
  */
 export function useHover<T extends HTMLElement = HTMLDivElement>() {
   const [hovered, setHovered] = createSignal(false);
-  const [ref, setRef] = createSignal<T>();
+  const [ref, setRef] = createSignal<T | undefined>(undefined, { ownedWrite: true });
 
   function onMouseEnter() {
     setHovered(true);
@@ -16,16 +16,18 @@ export function useHover<T extends HTMLElement = HTMLDivElement>() {
     setHovered(false);
   }
 
-  createEffect(() => {
-    if (ref()) {
-      ref()!.addEventListener('mouseenter', onMouseEnter);
-      ref()!.addEventListener('mouseleave', onMouseLeave);
-
-      onCleanup(() => {
-        ref()?.removeEventListener('mouseenter', onMouseEnter);
-        ref()?.removeEventListener('mouseleave', onMouseLeave);
-      });
+  createEffect(ref, element => {
+    if (!element) {
+      return;
     }
+
+    element.addEventListener('mouseenter', onMouseEnter);
+    element.addEventListener('mouseleave', onMouseLeave);
+
+    return () => {
+      element.removeEventListener('mouseenter', onMouseEnter);
+      element.removeEventListener('mouseleave', onMouseLeave);
+    };
   });
 
   return { ref: setRef, hovered };

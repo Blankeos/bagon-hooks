@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount } from 'solid-js';
+import { createSignal, onSettled } from 'solid-js';
 
 interface UseHashOptions {
   getInitialValueInEffect?: boolean;
@@ -19,7 +19,7 @@ export function useHash({ getInitialValueInEffect = true }: UseHashOptions = {})
   };
 
   // (Replaced useWindowEvent with this)
-  onMount(() => {
+  onSettled(() => {
     const hashchangeListener = () => {
       const newHash = window.location.hash;
       if (hash() !== newHash) {
@@ -28,12 +28,12 @@ export function useHash({ getInitialValueInEffect = true }: UseHashOptions = {})
     };
     window.addEventListener('hashchange', hashchangeListener);
 
-    onCleanup(() => {
+    return () => {
       window.removeEventListener('hashchange', hashchangeListener);
-    });
+    };
   });
 
-  onMount(() => {
+  onSettled(() => {
     if (getInitialValueInEffect) {
       setHash(window.location.hash);
     }

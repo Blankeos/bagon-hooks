@@ -3,12 +3,11 @@ import { ExampleBase } from '../example-base';
 import Code from './use-throttled-callback.code.mdx';
 
 import { createSignal, For } from 'solid-js';
-import { useMDXComponents } from 'solid-jsx';
 
 export function UseThrottledCallbackExample() {
-  const [searchResults, setSearchResults] = createSignal<
-    { title: string; description: string }[]
-  >([]);
+  const [searchResults, setSearchResults] = createSignal<{ title: string; description: string }[]>(
+    [],
+  );
 
   const handleSearch = useThrottledCallback(async (query: string) => {
     if (!query) {
@@ -25,14 +24,11 @@ export function UseThrottledCallbackExample() {
     );
   }, 500);
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   return (
     <ExampleBase
       title="useThrottledCallback"
       description="Creates a throttled version of a callback function."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center text-sm">
         <input
@@ -41,9 +37,7 @@ export function UseThrottledCallbackExample() {
           class="rounded-md border p-2"
         />
         <div class="flex flex-col gap-1">
-          <For each={searchResults()}>
-            {result => <div class="text-xs">{result.title}</div>}
-          </For>
+          <For each={searchResults()}>{result => <div class="text-xs">{result.title}</div>}</For>
         </div>
       </div>
     </ExampleBase>

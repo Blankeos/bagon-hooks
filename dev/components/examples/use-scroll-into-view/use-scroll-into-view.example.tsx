@@ -1,4 +1,3 @@
-import { useMDXComponents } from 'solid-jsx';
 import { useScrollIntoView } from 'src/use-scroll-into-view';
 import { ExampleBase } from '../example-base';
 import Code from './use-scroll-into-view.code.mdx';
@@ -8,14 +7,11 @@ export function UseScrollIntoViewExample() {
     offset: 12,
   });
 
-  // @ts-ignore
-  const components: any = useMDXComponents();
-
   return (
     <ExampleBase
       title="useScrollIntoView"
       description="Smoothly scroll a target element into view within a scroll parent."
-      code={<Code components={components} />}
+      code={<Code />}
     >
       <div class="flex h-full w-full flex-col items-center justify-center gap-3 rounded-md border p-3 py-10 text-center text-sm">
         <div class="flex items-center justify-center gap-2">
