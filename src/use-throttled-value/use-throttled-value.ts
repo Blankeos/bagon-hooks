@@ -8,15 +8,19 @@ import { useThrottledCallback } from '../use-throttled-callback/use-throttled-ca
  * @param wait Throttle wait time in ms
  */
 export function useThrottledValue<T = any>(value: Accessor<T>, wait: number): Accessor<T> {
-  const [throttled, setThrottled] = createSignal(value());
+  const [throttled, setThrottled] = createSignal(value(), { equals: Object.is });
+  let latest = value();
 
   const throttledSetValue = useThrottledCallback((next: T) => {
     setThrottled(_ => next);
   }, wait);
 
   createEffect(
-    on(value, () => {
-      throttledSetValue(value());
+    on(value, next => {
+      if (!Object.is(next, latest)) {
+        latest = next;
+        throttledSetValue(next);
+      }
     }),
   );
 
