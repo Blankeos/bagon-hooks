@@ -77,10 +77,6 @@ export function useFullscreen<T extends HTMLElement = any>() {
   /** The whole page when no ref is used */
   const getTarget = () => untrack(_ref) ?? (window.document.documentElement as T);
 
-  const handleFullscreenChange = (event: Event) => {
-    setFullscreen(event.target === getFullscreenElement());
-  };
-
   const handleFullscreenError = (event: Event) => {
     setFullscreen(false);
     // eslint-disable-next-line no-console
@@ -97,19 +93,32 @@ export function useFullscreen<T extends HTMLElement = any>() {
     }
   };
 
-  const ref = (element: T | null) => {
-    if (element === null) {
-      setRef(_ => window.document.documentElement as T);
-    } else {
-      setRef(_ => element);
-    }
-  };
-
   createEffect(_ref, () => {
-    return addEvents(getTarget(), {
+    const target = getTarget();
+    const handleFullscreenChange = () => {
+      setFullscreen(target === getFullscreenElement());
+    };
+
+    const removeEvents = addEvents(target, {
       onFullScreen: handleFullscreenChange,
       onError: handleFullscreenError,
     });
+
+    // Solid doesn't call refs with `null` when an element is removed. The browser exits fullscreen
+    // for a detached element with an event on the document, which the element doesn't receive.
+    prefixes.forEach(prefix => {
+      document.addEventListener(`${prefix}fullscreenchange`, handleFullscreenChange);
+    });
+
+    // The target may have changed while the previous one was in fullscreen
+    handleFullscreenChange();
+
+    return () => {
+      removeEvents();
+      prefixes.forEach(prefix => {
+        document.removeEventListener(`${prefix}fullscreenchange`, handleFullscreenChange);
+      });
+    };
   });
 
   return { ref: setRef, toggle, fullscreen } as const;

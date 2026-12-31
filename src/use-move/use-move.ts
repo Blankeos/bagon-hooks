@@ -27,6 +27,7 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
   let mounted = false;
   let isSliding = false;
   let frame = 0;
+  let pendingFrame: (() => void) | null = null;
   const [active, setActive] = createSignal(false);
 
   onSettled(() => {
@@ -41,7 +42,9 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
     const onScrub = ({ x, y }: UseMovePosition) => {
       cancelAnimationFrame(frame);
 
-      frame = requestAnimationFrame(() => {
+      const update = () => {
+        pendingFrame = null;
+
         if (mounted) {
           node.style.userSelect = 'none';
           const rect = node.getBoundingClientRect();
@@ -55,7 +58,10 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
             });
           }
         }
-      });
+      };
+
+      pendingFrame = update;
+      frame = requestAnimationFrame(update);
     };
 
     const bindEvents = () => {
@@ -88,6 +94,13 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
         isSliding = false;
         setActive(false);
         unbindEvents();
+
+        // Apply the last position now, so that it comes before `onScrubEnd`
+        if (pendingFrame) {
+          cancelAnimationFrame(frame);
+          pendingFrame();
+        }
+
         setTimeout(() => {
           typeof handlers?.onScrubEnd === 'function' && handlers.onScrubEnd();
         }, 0);
@@ -128,6 +141,13 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
     return () => {
       node.removeEventListener('mousedown', onMouseDown);
       node.removeEventListener('touchstart', onTouchStart);
+
+      // The target was replaced or disposed, possibly during a drag
+      unbindEvents();
+      cancelAnimationFrame(frame);
+      pendingFrame = null;
+      isSliding = false;
+      setActive(false);
     };
   });
 

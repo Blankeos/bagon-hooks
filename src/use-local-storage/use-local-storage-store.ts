@@ -100,11 +100,11 @@ export function createStorageStore<T extends Object>(type: StorageType, hookName
       const storageListener = (event: StorageEvent) => {
         if (event.storageArea !== window[type]) return;
 
-        // `key` is null when the whole storage was cleared
-        if (event.key === null) {
+        // `key` is null when the whole storage was cleared, `newValue` when this key was removed
+        if (event.key === null || (event.key === getKey() && event.newValue === null)) {
           replaceValue(initialDefault === undefined ? undefined : deserialize(initialDefault));
         } else if (event.key === getKey()) {
-          replaceValue(deserialize(event.newValue ?? undefined));
+          replaceValue(deserialize(event.newValue!));
         }
       };
       window.addEventListener('storage', storageListener);

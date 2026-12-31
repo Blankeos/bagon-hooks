@@ -15,8 +15,8 @@ Legend: **≈** near-literal · **Δ** translation delta · **✨** intentional 
 | `use-click-outside` | `useRef` + `useEffect` + deps | signal ref + effect | Δ return `setRef`; `enabled` (4th, ✨ may be an accessor) + `capture` (5th) match Mantine 9.7.5; still keeps bagon's `data-ignore-outside-clicks` check; ignores events while `document.body` is absent (9.8.2) |
 | `use-hover` | state + ref + effect | signal + signal ref + effect | ≈ |
 | `use-mouse` | ref + listeners | signal ref + pos signals | ≈ |
-| `use-move` | refs + rAF + flags | signal ref + `let` rAF/flags | Δ |
-| `use-fullscreen` | ref + vendor events | signal ref + same helpers | ≈ |
+| `use-move` | refs + rAF + flags | signal ref + `let` rAF/flags; a pending position is applied before `onScrubEnd` (9.9.3); replacing or disposing the target ends the drag | Δ |
+| `use-fullscreen` | ref + vendor events | signal ref + same helpers; also listens on `document`, as Solid never calls the ref with `null` when the target is removed (9.9.3) | ≈ |
 | `use-intersection` | callback/ref + observer | **callback ref** + signal entry | ✨ optional `callback` |
 | `use-in-viewport` | wraps intersection | same | ≈ |
 | `use-resize-observer` | ref + state rect | signal ref + **store + reconcile** (`{ rect }`) | Δ |
@@ -82,7 +82,7 @@ Legend: **≈** near-literal · **Δ** translation delta · **✨** intentional 
 
 | Hook | Notes |
 | --- | --- |
-| `use-local-storage` | signal path ≈; ✨ `key` may be an accessor — on change re-reads storage, or resets to `defaultValue`/`undefined` (9.7.5). Not ported: `sync` option |
+| `use-local-storage` | signal path ≈; ✨ `key` may be an accessor — on change re-reads storage, or resets to `defaultValue`/`undefined` (9.7.5); a key removed in another tab resets to `defaultValue` (9.9.3). Not ported: `sync` option |
 | store variant | ✨ `createStore` + `reconcile` + custom event; draft-first setter (Solid 2 `StoreSetter`), a new key replaces the value |
 
 ## New in bagon
