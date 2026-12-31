@@ -15,7 +15,7 @@ Legend: **≈** near-literal · **Δ** translation delta · **✨** intentional 
 | `use-click-outside` | `useRef` + `useEffect` + deps | signal ref + effect | Δ return `setRef`; `enabled` (4th, ✨ may be an accessor) + `capture` (5th) match Mantine 9.7.5; still keeps bagon's `data-ignore-outside-clicks` check; ignores events while `document.body` is absent (9.8.2) |
 | `use-hover` | state + ref + effect | signal + signal ref + effect | ≈ |
 | `use-mouse` | ref + listeners | signal ref + pos signals | ≈ |
-| `use-move` | refs + rAF + flags | signal ref + `let` rAF/flags; a pending position is applied before `onScrubEnd` (9.9.3); replacing or disposing the target ends the drag | Δ |
+| `use-move` | refs + rAF + flags | signal ref + `let` rAF/flags; a pending position is applied before `onScrubEnd` (9.9.3); removing, replacing or disposing the target ends the drag (removal via `watchRemoval`) | Δ |
 | `use-fullscreen` | ref + vendor events | signal ref + same helpers; also listens on `document`, as Solid never calls the ref with `null` when the target is removed (9.9.3) | ≈ |
 | `use-intersection` | callback/ref + observer | **callback ref** + signal entry | ✨ optional `callback` |
 | `use-in-viewport` | wraps intersection | same | ≈ |
@@ -48,7 +48,7 @@ Legend: **≈** near-literal · **Δ** translation delta · **✨** intentional 
 | Hook | Notes |
 | --- | --- |
 | `use-disclosure` | ✨ adds `set(value)` |
-| `use-toggle` / `use-counter` | ≈ signals |
+| `use-toggle` / `use-counter` | ≈ signals; `toggle(value)` / `toggle(fn)` ported in 9.9.3, before that `toggle` took no arguments |
 | `use-uncontrolled` | Δ return accessors |
 | `use-input-state` | ≈ |
 | `use-did-update` | Δ effect with `{ defer: true }` |
@@ -93,7 +93,7 @@ Legend: **≈** near-literal · **Δ** translation delta · **✨** intentional 
 
 ## Upstream fixes that don't apply (React-only)
 
-Hooks run once in Solid and options are read once, so re-render / stale-closure / ref-identity fixes have nothing to fix. 9.8.2–9.8.3: `use-intersection` inline `threshold` array, `use-mutation-observer` inline callback/options, `use-move` current callbacks, `use-fetch` current options, `use-idle` `events` change, `use-queue` `limit` change, `use-timeout` `delay` change, `use-local-storage` codec identity, `use-validated-state` function values (`createValueSignal` wraps them, since Solid 2's `createSignal(fn)` calls `fn`), `use-file-dialog` SSR `FileList` (already guarded), `shallowEqual` (not in bagon). 9.9.2: `use-debounced-value` / `use-throttled-value` / `use-debounced-state` function values (same reason as `use-validated-state`), `use-debounced-value` StrictMode first update, `use-id` extra render with a static id.
+Hooks run once in Solid and options are read once, so re-render / stale-closure / ref-identity fixes have nothing to fix. 9.8.2–9.8.3: `use-intersection` inline `threshold` array, `use-mutation-observer` inline callback/options, `use-move` current callbacks, `use-fetch` current options, `use-idle` `events` change, `use-queue` `limit` change, `use-timeout` `delay` change, `use-local-storage` codec identity, `use-validated-state` function values (`createValueSignal` wraps them, since Solid 2's `createSignal(fn)` calls `fn`), `use-file-dialog` SSR `FileList` (already guarded), `shallowEqual` (not in bagon). 9.9.2: `use-debounced-value` / `use-throttled-value` / `use-debounced-state` function values (same reason as `use-validated-state`), `use-debounced-value` StrictMode first update, `use-id` extra render with a static id. 9.9.3: `use-throttled-state` function default values.
 
 ## Omitted
 

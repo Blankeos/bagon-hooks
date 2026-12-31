@@ -7,6 +7,8 @@ import {
   useLocalStorageStore,
   useMove,
   useSessionStorage,
+  useThrottledValue,
+  useToggle,
 } from '../src';
 
 const disposers: Array<() => void> = [];
@@ -43,6 +45,51 @@ afterEach(() => {
   sessionStorage.clear();
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+describe('use-toggle', () => {
+  it('cycles through undefined and allows selecting it explicitly', () => {
+    const [value, toggle] = run(() => useToggle([undefined, true, false] as const));
+
+    toggle();
+    flush();
+    expect(value()).toBe(true);
+    toggle(undefined);
+    flush();
+    expect(value()).toBeUndefined();
+    toggle();
+    flush();
+    toggle();
+    flush();
+    expect(value()).toBe(false);
+    toggle();
+    flush();
+    expect(value()).toBeUndefined();
+  });
+
+  it('does not treat a missing array element as an undefined option', () => {
+    const options = ['a', 'b'];
+    options[3] = 'd';
+    const [value, toggle] = run(() => useToggle(options));
+
+    toggle(undefined);
+    flush();
+    expect(value()).toBe('b');
+  });
+
+  it('selects a value directly or from the current one', () => {
+    const [value, toggle] = run(() => useToggle(['light', 'dark', 'auto']));
+
+    toggle('auto');
+    flush();
+    expect(value()).toBe('auto');
+    toggle(current => (current === 'auto' ? 'dark' : 'light'));
+    flush();
+    expect(value()).toBe('dark');
+    toggle();
+    flush();
+    expect(value()).toBe('auto');
+  });
 });
 
 describe('storage: key removed by another document', () => {
@@ -169,6 +216,41 @@ describe('use-fullscreen', () => {
   });
 });
 
+describe('use-throttled-value', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  it('applies the first change right away', () => {
+    const [source, setSource] = createSignal('initial');
+    const value = run(() => useThrottledValue(source, 1000));
+
+    setSource('updated');
+    flush();
+    expect(value()).toBe('updated');
+    setSource('updated-2');
+    flush();
+    expect(value()).toBe('updated');
+    vi.advanceTimersByTime(1000);
+    flush();
+    expect(value()).toBe('updated-2');
+  });
+
+  it('preserves changes between positive and negative zero', () => {
+    const [source, setSource] = createSignal(0, { equals: Object.is });
+    const value = run(() => useThrottledValue(source, 1000));
+
+    setSource(-0);
+    flush();
+    expect(value()).toBe(-0);
+    setSource(0);
+    flush();
+    vi.advanceTimersByTime(1000);
+    flush();
+    expect(value()).toBe(0);
+  });
+});
+
 describe('use-move', () => {
   function setup() {
     vi.useFakeTimers();
@@ -206,6 +288,20 @@ describe('use-move', () => {
     const { calls, dispose } = setup();
     mouse(getByTestId('target'), 'mousedown', { clientX: 30, clientY: 50 });
     dispose();
+    mouse(document, 'mouseup');
+    vi.advanceTimersByTime(20);
+    expect(calls).toEqual([]);
+  });
+
+  it('ends the drag when the target is removed', async () => {
+    const { calls, setShown, active } = setup();
+    mouse(getByTestId('target'), 'mousedown', { clientX: 30, clientY: 50 });
+    setShown(false);
+    flush();
+    await Promise.resolve(); // the removal is seen by a MutationObserver
+    flush();
+    expect(active()).toBe(false);
+
     mouse(document, 'mouseup');
     vi.advanceTimersByTime(20);
     expect(calls).toEqual([]);
