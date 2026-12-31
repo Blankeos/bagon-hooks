@@ -27,6 +27,7 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
   let mounted = false;
   let isSliding = false;
   let frame = 0;
+  let pendingFrame: (() => void) | null = null;
   const [active, setActive] = createSignal(false);
 
   onMount(() => {
@@ -34,13 +35,17 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
   });
 
   createEffect(() => {
+    const node = ref();
+
     const onScrub = ({ x, y }: UseMovePosition) => {
       cancelAnimationFrame(frame);
 
-      frame = requestAnimationFrame(() => {
-        if (mounted && ref()) {
-          ref()!.style.userSelect = 'none';
-          const rect = ref()!.getBoundingClientRect();
+      const update = () => {
+        pendingFrame = null;
+
+        if (mounted && node) {
+          node.style.userSelect = 'none';
+          const rect = node.getBoundingClientRect();
 
           if (rect.width && rect.height) {
             const _x = clamp((x - rect.left) / rect.width, 0, 1);
@@ -51,7 +56,10 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
             });
           }
         }
-      });
+      };
+
+      pendingFrame = update;
+      frame = requestAnimationFrame(update);
     };
 
     const bindEvents = () => {
@@ -84,6 +92,13 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
         isSliding = false;
         setActive(false);
         unbindEvents();
+
+        // Apply the last position now, so that it comes before `onScrubEnd`
+        if (pendingFrame) {
+          cancelAnimationFrame(frame);
+          pendingFrame();
+        }
+
         setTimeout(() => {
           typeof handlers?.onScrubEnd === 'function' && handlers.onScrubEnd();
         }, 0);
@@ -118,14 +133,19 @@ export function useMove<T extends HTMLElement = HTMLDivElement>(
       });
     };
 
-    ref()?.addEventListener('mousedown', onMouseDown);
-    ref()?.addEventListener('touchstart', onTouchStart, { passive: false });
+    node?.addEventListener('mousedown', onMouseDown);
+    node?.addEventListener('touchstart', onTouchStart, { passive: false });
 
     onCleanup(() => {
-      if (ref()) {
-        ref()!.removeEventListener('mousedown', onMouseDown);
-        ref()!.removeEventListener('touchstart', onTouchStart);
-      }
+      node?.removeEventListener('mousedown', onMouseDown);
+      node?.removeEventListener('touchstart', onTouchStart);
+
+      // The target was replaced or disposed, possibly during a drag
+      unbindEvents();
+      cancelAnimationFrame(frame);
+      pendingFrame = null;
+      isSliding = false;
+      setActive(false);
     });
   });
 
